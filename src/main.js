@@ -1,7 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import "./style.css";
 import brothersImage from "./assets/brothers.png";
-
 import "./style.css";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -22,6 +20,65 @@ const sections = [
   ["💰", "가계부", "가족의 수입과 지출"],
   ["🏡", "집안 관리", "우리 집 할 일과 관리"]
 ];
+
+// 상단 빠른 이동 탭 (key는 화면 구분용, title이 null이면 홈)
+const navItems = [
+  { key: "home", icon: "🏠", label: "홈", title: null, sub: "우리집 다섯식구" },
+  { key: "meal", icon: "🍚", label: "식단", title: "식단 & 급식표", sub: "이번 달 식단과 급식표" },
+  { key: "shopping", icon: "🛒", label: "장보기", title: "장보기 / 냉장고 재료", sub: "장보기 · 냉장고 · 마트 행사" },
+  { key: "growth", icon: "📏", label: "성장", title: "아이들 성장", sub: "삼형제 성장 기록" },
+  { key: "deals", icon: "🔥", label: "핫딜", title: "핫딜정리", sub: "알뜰 쇼핑 기록" },
+  { key: "cards", icon: "💳", label: "카드", title: "카드/멤버십", sub: "카드 혜택 · 멤버십" },
+  { key: "budget", icon: "💰", label: "가계부", title: "가계부", sub: "수입과 지출" },
+  { key: "house", icon: "🏡", label: "집안", title: "집안 관리", sub: "우리 집 할 일" }
+];
+
+function navItem(key) {
+  return navItems.find(item => item.key === key) || null;
+}
+
+// 비서실 스타일 헤더 + 빠른 이동 탭 바
+function appHeader(activeKey = "home", subtitle = "") {
+  const current = navItems.find(item => item.key === activeKey) || null;
+
+  return `
+    <header class="fam-header">
+      <div class="fh-row">
+        <div class="fh-logo" aria-hidden="true">🏡</div>
+        <div class="fh-brand">
+          <strong>정가네</strong>
+          <small>${esc(subtitle || current?.sub || "우리집 다섯식구")}</small>
+        </div>
+        <button type="button" class="fh-logout" data-logout>로그아웃</button>
+      </div>
+      <nav class="qtabs" aria-label="빠른 이동">
+        ${navItems.map(item => `
+          <button type="button" class="qtab${current && item.key === current.key ? " on" : ""}"
+            data-nav="${esc(item.title || "")}"
+            ${current && item.key === current.key ? 'aria-current="page"' : ""}>
+            <span class="qtab-ic" aria-hidden="true">${item.icon}</span>
+            <span class="qtab-label">${item.label}</span>
+          </button>
+        `).join("")}
+      </nav>
+    </header>`;
+}
+
+// 헤더 · 탭 바는 모든 화면에서 같은 자리(앱 루트)에 한 번만 위임해서 처리한다.
+app.addEventListener("click", async event => {
+  const tab = event.target.closest("[data-nav]");
+
+  if (tab) {
+    const title = tab.dataset.nav;
+    if (!title) renderHome();
+    else openSection(title);
+    return;
+  }
+
+  if (event.target.closest("[data-logout]")) {
+    if (supabase) await supabase.auth.signOut();
+  }
+});
 
 
 
@@ -57,12 +114,14 @@ function showMessage(message) {
 
 function renderLogin() {
   app.innerHTML = `
-    <main class="shell">
+    <main class="shell login-shell">
       <section class="card login-card">
-       <div class="eyebrow">JEONG FAMILY</div>
-<h1>정가네</h1>
-        <p>우리 가족의 일상과 기록을 한곳에 모아요.</p>
+        <div class="login-badge" aria-hidden="true">🏡</div>
+        <div class="eyebrow">JEONG FAMILY</div>
+        <h1>정가네</h1>
+        <p>우리 가족의 일상과 기록을<br>한곳에 모아요.</p>
         <button id="google-login" class="primary-button">Google 계정으로 시작하기</button>
+        <small class="login-note">가족 계정으로 로그인하면 기록이 함께 쌓여요</small>
       </section>
     </main>`;
   document.querySelector("#google-login").addEventListener("click", async () => {
@@ -128,40 +187,35 @@ async function loadFamilySettings() {
 async function renderHome() {
   app.innerHTML = `
     <main class="shell">
-     <header class="topbar">
-  <img
-    src="${brothersImage}"
-    alt="우리 삼형제"
-    class="brothers-home-image"
-  />
-  <div>
-    <div class="eyebrow">OUR FAMILY SPACE</div>
-    <h1>정가네</h1>
-    <p>우리 가족의 하루를 담는 작은 공간</p>
+      ${appHeader("home")}
+
+      <section class="welcome">
+        <img src="${brothersImage}" alt="우리 삼형제" class="welcome-photo" />
+        <div class="welcome-body">
+          <div class="eyebrow">OUR FAMILY SPACE</div>
+          <h1>정가네 다섯식구</h1>
+          <p>우리 가족의 하루를 담는 작은 공간이에요.</p>
         </div>
-       <button id="logout" class="logout-button">
-  로그아웃
-</button>
-      </header>
-<section class="menu-grid">
-  ${sections.map(([icon, title, desc], index) => `
-    <button class="menu-card menu-card-${index + 1}" data-section="${esc(title)}">
-      <span class="menu-icon">${icon}</span>
-      <strong>${esc(title)}</strong>
-      <small>${esc(desc)}</small>
-      <span class="menu-arrow">→</span>
-    </button>
-  `).join("")}
-</section>
+      </section>
 
-<p class="home-note">
-  우리 가족의 소중한 기록을 한곳에 모아요 ♡
-</p>
-</main>`;
+      <div class="home-title"><span class="dot"></span>살림 메뉴</div>
 
-  document.querySelector("#logout").addEventListener("click", async () => {
-    await supabase.auth.signOut();
-  });
+      <section class="menu-grid">
+        ${sections.map(([icon, title, desc], index) => `
+          <button class="menu-card menu-card-${index + 1}" data-section="${esc(title)}">
+            <span class="menu-icon">${icon}</span>
+            <strong>${esc(title)}</strong>
+            <small>${esc(desc)}</small>
+            <span class="menu-arrow">→</span>
+          </button>
+        `).join("")}
+      </section>
+
+      <p class="home-note">
+        우리 가족의 소중한 기록을 한곳에 모아요 ♡
+      </p>
+    </main>`;
+
   document.querySelectorAll("[data-section]").forEach(button => {
     button.addEventListener("click", () => openSection(button.dataset.section));
   });
@@ -183,6 +237,7 @@ async function openSection(title) {
 
   app.innerHTML = `
     <main class="shell">
+      ${appHeader()}
       <button class="back-button" id="back">← 홈으로</button>
       <section class="card">
         <div class="eyebrow">OUR FAMILY SPACE</div>
@@ -209,6 +264,7 @@ async function openChildrenSettings() {
 
   app.innerHTML = `
     <main class="shell">
+      ${appHeader("growth")}
       <button class="back-button" id="back">← 홈으로</button>
       <section class="card">
         <div class="eyebrow">OUR FAMILY</div>
@@ -300,6 +356,7 @@ async function openMealPlan() {
 
   app.innerHTML = `
     <main class="shell">
+      ${appHeader("meal")}
       <button class="back-button" id="back">← 홈으로</button>
 
       <section class="card">
@@ -312,7 +369,7 @@ async function openMealPlan() {
   data-institution-id="${esc(institution.id)}">
 
             <h3>${esc(institution.name)}</h3>
-            <p style="color:#888; font-size:13px;">${esc(institution.type)}</p>
+            <p style="color:#8b7a6b; font-size:13px;">${esc(institution.type)}</p>
 
             <div class="meal-image-area">
               ${saved?.photo
@@ -447,10 +504,9 @@ async function openMealCalendar(institutionId) {
       const selected = dateKey === selectedDate;
 
       days += `
-        <button type="button" data-meal-day="${dateKey}"
-          style="min-height:62px; border:1px solid ${selected ? "#8da99a" : "#eee"}; border-radius:12px; background:${selected ? "#e8f1eb" : "#fff"}; color:#444; padding:6px;">
+        <button type="button" class="meal-day${selected ? " on" : ""}" data-meal-day="${dateKey}">
           <strong>${day}</strong>
-          <div style="font-size:11px; color:#789b83;">${hasMeal ? "● 기록 있음" : ""}</div>
+          <span class="meal-day-mark">${hasMeal ? "●" : ""}</span>
         </button>`;
     }
 
@@ -458,26 +514,27 @@ async function openMealCalendar(institutionId) {
 
     app.innerHTML = `
       <main class="shell">
+        ${appHeader("meal")}
         <button class="back-button" id="calendar-back">← 급식표로</button>
         <section class="card">
           <div class="eyebrow">OUR MEAL CALENDAR</div>
           <h2>날짜별 식단 달력</h2>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; margin:20px 0;">
+          <div class="meal-calendar-head">
             <button type="button" id="prev-month" class="soft-button">← 이전 달</button>
             <strong>${year}년 ${month + 1}월</strong>
             <button type="button" id="next-month" class="soft-button">다음 달 →</button>
           </div>
 
-          <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:5px; text-align:center; margin-bottom:8px;">
+          <div class="meal-weekdays">
             ${["일", "월", "화", "수", "목", "금", "토"].map(day => `<strong>${day}</strong>`).join("")}
           </div>
 
-          <div style="display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px;">
+          <div class="meal-days">
             ${days}
           </div>
 
-          <div style="border-top:1px solid #eee; margin-top:22px; padding-top:18px;">
+          <div class="meal-detail">
             <h3>${selectedDate} 식단 입력</h3>
 
             <label>🌅 아침
@@ -652,12 +709,9 @@ async function openChildrenGrowth() {
 
   app.innerHTML = `
     <main class="shell">
+      ${appHeader("growth")}
       <button class="back-button" id="growthBack">← 홈으로</button>
-     <img
-  src="${brothersImage}"
-  alt="우리 삼형제"
-  style="width:100%; max-width:340px; display:block; margin:10px auto 24px; border-radius:24px;"
-/>
+      <img src="${brothersImage}" alt="우리 삼형제" class="growth-photo" />
       <header class="page-header">
       <div class="eyebrow">JEONG FAMILY · GROWTH</div>
    <h1>우리 삼형제 성장 기록 🌱</h1>
@@ -745,7 +799,7 @@ async function openGrowthDetail(child, defaults) {
           <polyline
             points="${points.join(" ")}"
             fill="none"
-            stroke="#69b99b"
+            stroke="#7fae8f"
             stroke-width="3"
             stroke-linecap="round"
             stroke-linejoin="round"/>
@@ -753,13 +807,13 @@ async function openGrowthDetail(child, defaults) {
             const [x, y] = points[index].split(",");
             return `
               <circle cx="${x}" cy="${y}" r="5"
-                fill="#69b99b" stroke="white" stroke-width="2"/>
+                fill="#7fae8f" stroke="white" stroke-width="2"/>
               <text x="${x}" y="${Number(y) - 12}"
                 text-anchor="middle" font-size="10"
-                fill="#555">${item[field]}${unit}</text>
+                fill="#6b5a4a">${item[field]}${unit}</text>
               <text x="${x}" y="135"
                 text-anchor="middle" font-size="9"
-                fill="#888">${item.date.slice(5)}</text>
+                fill="#8b7a6b">${item.date.slice(5)}</text>
             `;
           }).join("")}
         </svg>
@@ -773,6 +827,7 @@ async function openGrowthDetail(child, defaults) {
 
     app.innerHTML = `
       <main class="shell">
+        ${appHeader("growth")}
         <button class="back-button" id="growthBack">← 아이 선택</button>
         <header class="page-header">
           <div class="eyebrow">MY GROWTH RECORD</div>
@@ -921,16 +976,17 @@ async function saveItems() {
   function render() {
     app.innerHTML = `
       <main class="shell">
+        ${appHeader("shopping")}
         <button class="back-button" id="shoppingBack">← 홈으로</button>
 
         <header class="page-header">
           <div class="eyebrow">OUR FAMILY KITCHEN</div>
           <h1>🛒 장보기 & 냉장고</h1>
-          <div class="tab-menu" style="display:flex; gap:8px; margin:16px 0;">
-  <button type="button" class="soft-button" id="shoppingTab">🛒 장보기</button>
-  <button type="button" class="soft-button" id="fridgeTab">🧊 냉장고</button>
-  <button type="button" class="soft-button" id="eventTab">🏷️ 이번 주 마트 행사</button>
-</div>
+          <div class="tab-menu">
+            <button type="button" class="soft-button" id="shoppingTab">🛒 장보기</button>
+            <button type="button" class="soft-button" id="fridgeTab">🧊 냉장고</button>
+            <button type="button" class="soft-button" id="eventTab">🏷️ 마트 행사</button>
+          </div>
           <p>우리 가족의 식재료를 한곳에서 관리해요.</p>
         </header>
 
@@ -947,7 +1003,7 @@ async function saveItems() {
                 <label>
                   <input type="checkbox" data-check-shopping="${index}"
                     ${item.done ? "checked" : ""}>
-                  <span style="${item.done ? "text-decoration:line-through;color:#999" : ""}">
+                  <span style="${item.done ? "text-decoration:line-through;color:#a8988a" : ""}">
                     ${escapeText(item.name)}
                   </span>
                 </label>
@@ -1027,6 +1083,11 @@ function showTab(section) {
   shoppingSection.style.display = section === "shopping" ? "" : "none";
   fridgeSection.style.display = section === "fridge" ? "" : "none";
   eventSection.style.display = section === "event" ? "" : "none";
+
+  ["shopping", "fridge", "event"].forEach(name => {
+    const button = document.querySelector(`#${name}Tab`);
+    if (button) button.classList.toggle("on", name === section);
+  });
 }
 
 document.querySelector("#shoppingTab").onclick = () => {
@@ -1178,6 +1239,7 @@ async function openHouseholdManagement() {
   function render() {
     app.innerHTML = `
       <main class="shell">
+        ${appHeader("house")}
         <button class="back-button" id="houseBack">← 홈으로</button>
 
         <header class="page-header">
@@ -1213,7 +1275,7 @@ async function openHouseholdManagement() {
                     data-house-check="${index}"
                     ${task.done ? "checked" : ""}
                   />
-                  <span style="${task.done ? "text-decoration:line-through;color:#999" : ""}">
+                  <span style="${task.done ? "text-decoration:line-through;color:#a8988a" : ""}">
                     ${esc(task.name)}
                   </span>
                 </label>
@@ -1452,6 +1514,7 @@ async function openBudget() {
   );
   app.innerHTML = `
     <main class="shell">
+      ${appHeader("budget")}
       <button class="back-button" id="budgetBack">← 홈으로</button>
 
       <header class="page-header">
@@ -1479,15 +1542,15 @@ async function openBudget() {
         <h2>💰 ${selectedYear}년 연간 부수입</h2>
 
         <div style="
-          background:#f7f4fb;
+          background:#fdf4e8;
           border-radius:14px;
           padding:18px;
           margin-top:14px;
         ">
-          <p style="color:#888; font-size:13px; margin:0;">
+          <p style="color:#8b7a6b; font-size:13px; margin:0;">
             실제 입금된 부수입 총액
           </p>
-          <h1 style="color:#75618f; margin:8px 0 0;">
+          <h1 style="color:#6e4520; margin:8px 0 0;">
             ${annualIncomeTotal.toLocaleString("ko-KR")}원
           </h1>
         </div>
@@ -1499,7 +1562,7 @@ async function openBudget() {
             display:flex;
             justify-content:space-between;
             padding:12px 0;
-            border-bottom:1px solid #eee;
+            border-bottom:1px solid #efe3d6;
           ">
             <span>${esc(category)}</span>
             <strong>${amount.toLocaleString("ko-KR")}원</strong>
@@ -1510,15 +1573,15 @@ async function openBudget() {
         <h2>💸 ${selectedYear}년 연간 지출</h2>
 
         <div style="
-          background:#f7f4fb;
+          background:#fdf4e8;
           border-radius:14px;
           padding:18px;
           margin-top:14px;
         ">
-          <p style="color:#888; font-size:13px; margin:0;">
+          <p style="color:#8b7a6b; font-size:13px; margin:0;">
             실제 지출 총액
           </p>
-          <h1 style="color:#75618f; margin:8px 0 0;">
+          <h1 style="color:#6e4520; margin:8px 0 0;">
             ${annualExpenseTotal.toLocaleString("ko-KR")}원
           </h1>
         </div>
@@ -1531,18 +1594,18 @@ async function openBudget() {
               display:flex;
               justify-content:space-between;
               padding:12px 0;
-              border-bottom:1px solid #eee;
+              border-bottom:1px solid #efe3d6;
             ">
               <span>${esc(category)}</span>
               <strong>${amount.toLocaleString("ko-KR")}원</strong>
             </div>
           `).join("")
-          : '<p style="color:#999;">아직 등록된 지출이 없어.</p>'
+          : '<p style="color:#a8988a;">아직 등록된 지출이 없어.</p>'
         }
       </section>
             <section class="card">
         <h2>📉 월별 지출 그래프</h2>
-        <p style="color:#888; font-size:13px;">
+        <p style="color:#8b7a6b; font-size:13px;">
           매월 실제로 지출한 금액이야.
         </p>
 
@@ -1553,7 +1616,7 @@ async function openBudget() {
           height:190px;
           margin-top:24px;
           padding:10px 0;
-          border-bottom:1px solid #eee;
+          border-bottom:1px solid #efe3d6;
         ">
           ${monthlyExpensesForChart.map(item => `
             <div style="
@@ -1567,7 +1630,7 @@ async function openBudget() {
             ">
               <span style="
                 font-size:10px;
-                color:#888;
+                color:#8b7a6b;
                 margin-bottom:5px;
                 white-space:nowrap;
               ">
@@ -1582,11 +1645,11 @@ async function openBudget() {
                 height:${item.expense > 0
                   ? Math.max(5, item.expense / maxMonthlyExpense * 125)
                   : 2}px;
-                background:#d6b6c8;
+                background:#e2a48b;
                 border-radius:6px 6px 0 0;
               "></div>
 
-              <span style="font-size:11px; color:#777; margin-top:8px;">
+              <span style="font-size:11px; color:#7d6b5b; margin-top:8px;">
                 ${item.month}월
               </span>
             </div>
@@ -1595,7 +1658,7 @@ async function openBudget() {
       </section>
       <section class="card">
         <h2>📈 월별 부수입 그래프</h2>
-        <p style="color:#888; font-size:13px;">
+        <p style="color:#8b7a6b; font-size:13px;">
           매월 실제로 입금된 부수입이야.
         </p>
 
@@ -1606,7 +1669,7 @@ async function openBudget() {
           height:190px;
           margin-top:24px;
           padding:10px 0;
-          border-bottom:1px solid #eee;
+          border-bottom:1px solid #efe3d6;
         ">
           ${monthlyIncomes.map(item => `
             <div style="
@@ -1620,7 +1683,7 @@ async function openBudget() {
             ">
               <span style="
                 font-size:10px;
-                color:#888;
+                color:#8b7a6b;
                 margin-bottom:5px;
                 white-space:nowrap;
               ">
@@ -1631,11 +1694,11 @@ async function openBudget() {
                 width:100%;
                 max-width:28px;
                 height:${item.income > 0 ? Math.max(5, item.income / maxMonthlyIncome * 125) : 2}px;
-                background:#b7a4d3;
+                background:#d7a445;
                 border-radius:6px 6px 0 0;
               "></div>
 
-              <span style="font-size:11px; color:#777; margin-top:8px;">
+              <span style="font-size:11px; color:#7d6b5b; margin-top:8px;">
                 ${item.month}월
               </span>
             </div>
@@ -1645,7 +1708,7 @@ async function openBudget() {
 
       <section class="card">
         <h2>📅 ${selectedYear}년 월별 가계부</h2>
-        <p style="color:#888; font-size:13px;">
+        <p style="color:#8b7a6b; font-size:13px;">
           확인하고 싶은 달을 선택해 줘.
         </p>
 
@@ -1661,10 +1724,10 @@ async function openBudget() {
               data-budget-month="${item.month}"
               style="
                 padding:14px 8px;
-                border:1px solid #eee;
+                border:1px solid #efe3d6;
                 border-radius:13px;
-                background:#faf8fc;
-                color:#57456f;
+                background:#fffaf3;
+                color:#6e4520;
                 text-align:center;
               "
             >
@@ -1672,7 +1735,7 @@ async function openBudget() {
               <div style="font-size:12px; margin-top:7px;">
                 지출 ${item.spent.toLocaleString("ko-KR")}원
               </div>
-              <div style="font-size:11px; color:#888; margin-top:4px;">
+              <div style="font-size:11px; color:#8b7a6b; margin-top:4px;">
                 잔액 ${item.remaining.toLocaleString("ko-KR")}원
               </div>
             </button>
@@ -1691,7 +1754,7 @@ async function openBudget() {
             type="text"
             placeholder="예: 아동수당"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>예정 금액</label>
@@ -1701,7 +1764,7 @@ async function openBudget() {
             min="1"
             placeholder="예: 300000"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>입금 예정일</label>
@@ -1710,7 +1773,7 @@ async function openBudget() {
             type="date"
             value="${todayString}"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>메모 (선택)</label>
@@ -1718,12 +1781,12 @@ async function openBudget() {
             id="incomeMemo"
             type="text"
             placeholder="예: 매월 지급"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <button
             type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8c78ad; color:white; font-size:15px;"
+            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
           >
             수당 등록하기
           </button>
@@ -1735,23 +1798,23 @@ async function openBudget() {
         ${
           pendingIncome.length
             ? pendingIncome.map(item => `
-              <div style="padding:14px 0; border-bottom:1px solid #eee;">
+              <div style="padding:14px 0; border-bottom:1px solid #efe3d6;">
                 <strong>${esc(item.title)}</strong>
                 <p>${Number(item.amount).toLocaleString("ko-KR")}원</p>
-                <p style="color:#888; font-size:13px;">
+                <p style="color:#8b7a6b; font-size:13px;">
                   입금 예정일: ${esc(item.expected_date || item.transaction_date)}
                 </p>
-                ${item.memo ? `<p style="color:#888;">${esc(item.memo)}</p>` : ""}
+                ${item.memo ? `<p style="color:#8b7a6b;">${esc(item.memo)}</p>` : ""}
                 <button
                   type="button"
                   data-receive-income="${esc(item.id)}"
-                  style="padding:9px 14px; border:0; border-radius:9px; background:#eee8f5; color:#6d568d;"
+                  style="padding:9px 14px; border:0; border-radius:9px; background:#efe3d6; color:#6e4520;"
                 >
                   입금 완료
                 </button>
               </div>
             `).join("")
-            : `<p style="color:#999;">등록된 입금 예정 수당이 없어.</p>`
+            : `<p style="color:#a8988a;">등록된 입금 예정 수당이 없어.</p>`
         }
       </section>
 
@@ -1760,15 +1823,15 @@ async function openBudget() {
         ${
           receivedIncome.length
             ? receivedIncome.map(item => `
-              <div style="padding:12px 0; border-bottom:1px solid #eee;">
+              <div style="padding:12px 0; border-bottom:1px solid #efe3d6;">
                 <strong>${esc(item.title)}</strong>
                 <p>+${Number(item.amount).toLocaleString("ko-KR")}원</p>
-                <p style="color:#888; font-size:13px;">
+                <p style="color:#8b7a6b; font-size:13px;">
                   실제 입금일: ${esc(item.received_date || item.transaction_date)}
                 </p>
               </div>
             `).join("")
-            : `<p style="color:#999;">아직 입금 완료된 수당이 없어.</p>`
+            : `<p style="color:#a8988a;">아직 입금 완료된 수당이 없어.</p>`
         }
       </section>
     </main>
@@ -1928,6 +1991,7 @@ async function openBudgetMonth(month) {
 
   app.innerHTML = `
     <main class="shell">
+      ${appHeader("budget")}
       <button class="back-button" id="monthBack">← 가계부로</button>
 
       <header class="page-header">
@@ -1944,10 +2008,10 @@ async function openBudgetMonth(month) {
 
       <section class="card">
         <h2>💰 이번 달 실제 수입</h2>
-        <h1 style="color:#5c9b7a;">
+        <h1 style="color:#4f8a62;">
           +${totalIncome.toLocaleString("ko-KR")}원
         </h1>
-        <p style="color:#888; font-size:13px;">
+        <p style="color:#8b7a6b; font-size:13px;">
           실제 입금된 수입 합계
         </p>
       </section>
@@ -1956,19 +2020,19 @@ async function openBudgetMonth(month) {
         <h2>💸 이번 달 실제 지출</h2>
         <h1>${totalExpense.toLocaleString("ko-KR")}원</h1>
         <p>남은 예산</p>
-        <h2 style="color:${remaining < 0 ? "#d65b5b" : "#75618f"};">
+        <h2 style="color:${remaining < 0 ? "#c0543f" : "#6e4520"};">
           ${remaining.toLocaleString("ko-KR")}원
         </h2>
         ${
           remaining < 0
-            ? `<p style="color:#d65b5b;">이번 달 예산을 초과했어.</p>`
+            ? `<p style="color:#c0543f;">이번 달 예산을 초과했어.</p>`
             : ""
         }
       </section>
 
       <section class="card">
         <h2>➕ 지출 입력</h2>
-        <p style="color:#888; font-size:13px;">
+        <p style="color:#8b7a6b; font-size:13px;">
           이 달에 실제로 결제한 지출을 기록해 줘.
         </p>
 
@@ -1977,7 +2041,7 @@ async function openBudgetMonth(month) {
           <select
             id="expenseCategory"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px; background:white;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px; background:white;"
           >
             <option value="">항목 선택</option>
             <option value="주거비">주거비</option>
@@ -2000,7 +2064,7 @@ async function openBudgetMonth(month) {
             type="text"
             placeholder="예: 마트 장보기, 아파트 대출"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>결제 금액</label>
@@ -2010,7 +2074,7 @@ async function openBudgetMonth(month) {
             min="1"
             placeholder="예: 85000"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>결제일</label>
@@ -2021,7 +2085,7 @@ async function openBudgetMonth(month) {
             min="${startDate}"
             max="${endDate === `${year + 1}-01-01` ? `${year}-12-31` : `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`}"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>메모 (선택)</label>
@@ -2029,12 +2093,12 @@ async function openBudgetMonth(month) {
             id="expenseMemo"
             type="text"
             placeholder="추가로 기록할 내용"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <button
             type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8c78ad; color:white; font-size:15px;"
+            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
           >
             지출 저장하기
           </button>
@@ -2042,11 +2106,8 @@ async function openBudgetMonth(month) {
       </section>
 
       <section class="card">
-            <section class="card">
-
-              <section class="card">
         <h2>💰 수입 입력</h2>
-        <p style="color:#888; font-size:13px;">
+        <p style="color:#8b7a6b; font-size:13px;">
           실제로 입금된 부수입을 기록해 줘.
         </p>
 
@@ -2055,7 +2116,7 @@ async function openBudgetMonth(month) {
           <select
             id="incomeCategory"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px; background:white;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px; background:white;"
           >
             <option value="">수입 종류 선택</option>
             <option value="기프티콘 판매">기프티콘 판매</option>
@@ -2070,7 +2131,7 @@ async function openBudgetMonth(month) {
             type="text"
             placeholder="예: 기프티콘 판매, 공모주 수익"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>수입 금액</label>
@@ -2080,7 +2141,7 @@ async function openBudgetMonth(month) {
             min="1"
             placeholder="예: 15000"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>입금일</label>
@@ -2091,7 +2152,7 @@ async function openBudgetMonth(month) {
             min="${startDate}"
             max="${endDate === `${year + 1}-01-01` ? `${year}-12-31` : `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`}"
             required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <label>메모 (선택)</label>
@@ -2099,12 +2160,12 @@ async function openBudgetMonth(month) {
             id="incomeMemo"
             type="text"
             placeholder="추가로 기록할 내용"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #ddd; border-radius:10px;"
+            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
           >
 
           <button
             type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8c78ad; color:white; font-size:15px;"
+            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
           >
             수입 저장하기
           </button>
@@ -2117,34 +2178,35 @@ async function openBudgetMonth(month) {
         ${
           incomes && incomes.length
             ? incomes.map(item => `
-              <div style="padding:13px 0; border-bottom:1px solid #eee;">
+              <div style="padding:13px 0; border-bottom:1px solid #efe3d6;">
                 <div style="display:flex; justify-content:space-between; gap:10px;">
                   <strong>${esc(item.title)}</strong>
-                  <strong style="color:#5c9b7a;">
+                  <strong style="color:#4f8a62;">
                     +${Number(item.amount).toLocaleString("ko-KR")}원
                   </strong>
                 </div>
-                <p style="font-size:13px; color:#888; margin:6px 0 0;">
+                <p style="font-size:13px; color:#8b7a6b; margin:6px 0 0;">
                   ${esc(item.category)} · ${esc(item.transaction_date)}
                 </p>
                 ${
                   item.memo
-                    ? `<p style="font-size:13px; color:#888;">${esc(item.memo)}</p>`
+                    ? `<p style="font-size:13px; color:#8b7a6b;">${esc(item.memo)}</p>`
                     : ""
                 }
               </div>
                 <button
                   type="button"
                   data-delete-income="${esc(item.id)}"
-                  style="margin-top:8px; padding:7px 12px; border:1px solid #eee; border-radius:8px; background:white; color:#c66;"
+                  style="margin-top:8px; padding:7px 12px; border:1px solid #efe3d6; border-radius:8px; background:white; color:#b95c45;"
                 >
                   삭제
                 </button>
             `).join("")
-            : `<p style="color:#999;">아직 등록된 수입이 없어.</p>`
+            : `<p style="color:#a8988a;">아직 등록된 수입이 없어.</p>`
         }
       </section>
-        
+
+      <section class="card">
         <h2>📊 항목별 지출 합계</h2>
         ${
           categoryExpenseList.length
@@ -2154,44 +2216,46 @@ async function openBudgetMonth(month) {
                 justify-content:space-between;
                 align-items:center;
                 padding:12px 0;
-                border-bottom:1px solid #eee;
+                border-bottom:1px solid #efe3d6;
                 gap:10px;
               ">
                 <span>${esc(category)}</span>
                 <strong>${amount.toLocaleString("ko-KR")}원</strong>
               </div>
             `).join("")
-            : `<p style="color:#999;">아직 지출 내역이 없어.</p>`
+            : `<p style="color:#a8988a;">아직 지출 내역이 없어.</p>`
         }
       </section>
+
+      <section class="card">
         <h2>🧾 ${month}월 지출 내역</h2>
 
                ${
           expenses && expenses.length
             ? expenses.map(item => `
-              <div style="padding:13px 0; border-bottom:1px solid #eee;">
+              <div style="padding:13px 0; border-bottom:1px solid #efe3d6;">
                 <div style="display:flex; justify-content:space-between; gap:10px;">
                   <strong>${esc(item.title)}</strong>
                   <strong>${Number(item.amount).toLocaleString("ko-KR")}원</strong>
                 </div>
-                <p style="font-size:13px; color:#888; margin:6px 0 0;">
+                <p style="font-size:13px; color:#8b7a6b; margin:6px 0 0;">
                   ${esc(item.category)} · ${esc(item.transaction_date)}
                 </p>
                 ${
                   item.memo
-                    ? `<p style="font-size:13px; color:#888;">${esc(item.memo)}</p>`
+                    ? `<p style="font-size:13px; color:#8b7a6b;">${esc(item.memo)}</p>`
                     : ""
                 }
                 <button
                   type="button"
                   data-delete-expense="${esc(item.id)}"
-                  style="margin-top:8px; padding:7px 12px; border:1px solid #eee; border-radius:8px; background:white; color:#c66;"
+                  style="margin-top:8px; padding:7px 12px; border:1px solid #efe3d6; border-radius:8px; background:white; color:#b95c45;"
                 >
                   삭제
                 </button>
               </div>
             `).join("")
-            : `<p style="color:#999;">아직 등록된 지출이 없어. 이 달의 예산은 ${monthlyBudget.toLocaleString("ko-KR")}원이야.</p>`
+            : `<p style="color:#a8988a;">아직 등록된 지출이 없어. 이 달의 예산은 ${monthlyBudget.toLocaleString("ko-KR")}원이야.</p>`
         }
       </section>
     </main>
@@ -2562,13 +2626,16 @@ async function openCardsMembership() {
 
   function render() {
     app.innerHTML = `
-      <section class="page-section">
+      <main class="shell">
+        ${appHeader("cards")}
+
+        <div class="page-section">
         <div class="section-heading">
           <div>
             <h2>카드 / 멤버십 관리</h2>
             <p>카드별 실적 구간과 혜택 한도를 관리해.</p>
           </div>
-          <button type="button" data-add-card>+ 카드 추가</button>
+          <button type="button" class="soft-button" data-add-card>+ 카드 추가</button>
         </div>
 
         <div class="summary-grid">
@@ -2611,7 +2678,8 @@ async function openCardsMembership() {
             `).join("") || "<p>등록된 멤버십이 없어.</p>"}
           </div>
         </section>
-      </section>
+        </div>
+      </main>
     `;
 
     document.querySelectorAll("[data-card-details]").forEach(details => {
@@ -2823,6 +2891,7 @@ async function openHotDeals() {
 
     app.innerHTML = `
       <main class="shell">
+        ${appHeader("deals")}
         <button class="back-button" id="hot-deals-back">← 홈으로</button>
 
         <section class="card">
@@ -2861,7 +2930,7 @@ async function openHotDeals() {
               </select>
             </label>
 
-            <p style="font-size:12px; color:#888;">
+            <p style="font-size:12px; color:#8b7a6b;">
               묶음 상품은 전체 용량이나 전체 개수를 입력해 줘.
               예: 2L 생수 6병은 12L
             </p>
@@ -2874,7 +2943,7 @@ async function openHotDeals() {
               <textarea id="deal-memo" rows="2" placeholder="쿠폰, 할인 정보 등을 기록해 줘."></textarea>
             </label>
 
-            <div id="deal-unit-preview" style="padding:14px; background:#e8f2ec; border-radius:12px; margin:14px 0;">
+            <div id="deal-unit-preview" style="padding:14px; background:#f7f2e6; border-radius:12px; margin:14px 0;">
               가격을 입력하면 단위당 가격이 계산돼.
             </div>
 
@@ -2905,7 +2974,7 @@ async function openHotDeals() {
               <p>구매 가격: ${Number(item.price).toLocaleString("ko-KR")}원</p>
               <p>총 수량: ${Number(item.quantity).toLocaleString("ko-KR")}${esc(item.unit)}</p>
               <p>구매일: ${esc(item.date)}</p>
-              <p style="color:#668b73; font-weight:bold;">
+              <p style="color:#8a5a2b; font-weight:bold;">
                 ${esc(item.unitLabel)} ${Number(item.unitPrice).toLocaleString("ko-KR")}원
               </p>
               ${item.memo ? `<p>메모: ${esc(item.memo)}</p>` : ""}
@@ -3006,5 +3075,19 @@ window.addEventListener("popstate", () => {
     renderHome();
   }
 });
+
+// 개발 빌드에서만 쓰는 화면 미리보기용 손잡이 (배포 빌드에는 포함되지 않아요)
+if (import.meta.env.DEV) {
+  window.__famPreview = {
+    renderHome,
+    renderLogin,
+    openSection,
+    openSectionByName: openSection,
+    setSession(user = { id: "preview-user" }, familyId = "preview-family") {
+      currentUser = user;
+      currentFamilyId = familyId;
+    }
+  };
+}
 
 start();

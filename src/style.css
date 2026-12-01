@@ -1,1194 +1,1458 @@
-* { box-sizing: border-box; }
-:root { font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif; color: #34312f; background: #fffaf7; }
-body { margin: 0; min-height: 100vh; }
-button, textarea { font: inherit; }
-.shell { width: min(100% - 36px, 680px); margin: 0 auto; padding: 30px 0 48px; }
-.hero { min-height: 80vh; display: flex; flex-direction: column; justify-content: center; }
-.eyebrow { color: #b58d82; letter-spacing: .16em; font-size: 11px; font-weight: 800; }
-h1 { font-size: clamp(32px, 8vw, 48px); line-height: 1.2; letter-spacing: -.06em; margin: 12px 0; }
-h1 span, .topbar h1 span { color: #d99b91; }
-.hero p { color: #89817d; margin: 4px 0 28px; }
-.primary { border: 0; border-radius: 16px; background: #d99b91; color: white; padding: 17px 20px; font-weight: 750; cursor: pointer; box-shadow: 0 8px 18px #d99b912b; }
-.primary:active, .tile:active { transform: scale(.99); }
-.hint, .muted, .footer-note { color: #968d88; font-size: 13px; line-height: 1.6; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.topbar h1 { font-size: 25px; margin-top: 7px; }
-.ghost { border: 1px solid #eee2dc; background: white; color: #766c67; border-radius: 12px; padding: 10px 13px; cursor: pointer; }
-.welcome { background: #f7eae5; border-radius: 24px; padding: 25px; margin: 26px 0 18px; }
-.welcome h2 { font-size: 25px; line-height: 1.45; margin: 10px 0; letter-spacing: -.04em; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tile { text-align: left; min-height: 142px; padding: 18px; border: 1px solid #f0e8e3; border-radius: 20px; background: white; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; cursor: pointer; color: inherit; }
-.tile-icon { font-size: 25px; }
-.tile strong { font-size: 15px; }
-.tile small { color: #9b918b; font-size: 12px; }
-.footer-note { text-align: center; margin-top: 22px; }
-.field-label { display: block; margin: 20px 0 8px; font-weight: 700; }
-textarea { width: 100%; min-height: 180px; resize: vertical; padding: 15px; border: 1px solid #eadfd9; border-radius: 16px; background: white; outline-color: #d99b91; }
-.full { width: 100%; margin-top: 14px; }
-@media (max-width: 380px) { .shell { width: min(100% - 26px, 680px); } .tile { padding: 14px; } }
+/* ==========================================================================
+   우리집 다섯식구 · 정가네
+   따뜻한 크림 톤 + 둥근 카드 + 알약 탭 (합동 비서실 톤 참고)
+   목차
+   1) 디자인 토큰        6) 폼 요소
+   2) 기본 설정          7) 로그인
+   3) 레이아웃           8) 홈 (환영 배너·메뉴)
+   4) 헤더 · 빠른 이동 탭  9) 화면별 (식단·성장·장보기·집안·가계부·카드·핫딜)
+   5) 버튼 · 배지       10) 모바일 대응
+   ========================================================================== */
 
-/* 큰 아이콘 메뉴 디자인 복구 */
-.menu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 30px;
-}
-
-.menu-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-height: 155px;
-  padding: 22px 18px;
-  border: 1px solid #f1e6e0;
-  border-radius: 24px;
-  background: #ffffff;
-  color: #34312f;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: 0 5px 18px rgba(100, 70, 50, 0.06);
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.menu-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 9px 24px rgba(100, 70, 50, 0.10);
-}
-
-.menu-icon {
-  display: block;
-  font-size: 42px;
-  line-height: 1;
-  margin-bottom: 18px;
-}
-
-.menu-card strong {
-  font-size: 16px;
-  font-weight: 800;
-  margin-bottom: 7px;
-}
-
-.menu-card small {
-  font-size: 12px;
-  color: #99908a;
-}
-
-.home-note {
-  margin-top: 24px;
-  color: #aaa09a;
-  font-size: 12px;
-  text-align: center;
-}
-
-@media (max-width: 380px) {
-  .menu-grid {
-    gap: 10px;
-  }
-
-  .menu-card {
-    min-height: 140px;
-    padding: 16px 12px;
-  }
-
-  .menu-icon {
-    font-size: 36px;
-  }
-}
-
-.brothers-home-image {
-  display: block;
-  width: 100%;
-  max-width: 340px;
-  height: auto;
-  margin: 0 auto 20px;
-  border-radius: 24px;
-}
-
-.menu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 24px;
-}
-
-.menu-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 145px;
-  padding: 20px;
-  border: 1px solid rgba(100, 120, 100, 0.10);
-  border-radius: 22px;
-  background: #fffdf9;
-  text-align: left;
-  box-shadow: 0 5px 18px rgba(60, 70, 50, 0.05);
-  transition: transform 0.2s ease;
-}
-
-.menu-card:active {
-  transform: scale(0.97);
-}
-
-.menu-icon {
-  font-size: 29px;
-  margin-bottom: 13px;
-}
-
-.menu-card strong {
-  font-size: 16px;
-  color: #39463e;
-}
-
-.menu-card small {
-  margin-top: 6px;
-  color: #929991;
-  font-size: 12px;
-}
-
-.menu-arrow {
-  position: absolute;
-  right: 17px;
-  bottom: 17px;
-  color: #9ba99b;
-  font-size: 18px;
-}
-
-.menu-card-1 { background: #fff5ed; }
-.menu-card-2 { background: #f1f7ed; }
-.menu-card-3 { background: #edf6f3; }
-.menu-card-4 { background: #f3f0fa; }
-.menu-card-5 { background: #fff6e9; }
-.menu-card-6 { background: #f0f3f8; }
-
-@media (max-width: 360px) {
-  .menu-grid {
-    gap: 10px;
-  }
-
-  .menu-card {
-    padding: 15px;
-    min-height: 135px;
-  }
-}
-
-/* JEONG FAMILY 새 디자인 */
+/* ── 1) 디자인 토큰 ───────────────────────────────────────────────────── */
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif;
-  color: #373541;
-  background: #faf9fd;
+  --bg: #fbf6ef;
+  --bg-glow: #ffe9d2;
+  --card: #fffdf9;
+  --card-2: #fff8ef;
+  --line: #efe3d6;
+  --line-soft: #f6ecdf;
+
+  --ink: #3f322a;
+  --ink-2: #7d6b5b;
+  --ink-3: #a8988a;
+
+  --brown: #8a5a2b;
+  --brown-d: #6e4520;
+  --brown-l: #f5e6d2;
+  --coral: #e08a76;
+  --coral-l: #fbe3dc;
+  --amber: #d7a445;
+  --green: #4f8a62;
+
+  --radius: 20px;
+  --radius-s: 14px;
+  --shadow: 0 6px 20px rgba(160, 120, 80, 0.10);
+  --shadow-s: 0 2px 8px rgba(160, 120, 80, 0.08);
+  --tap: 46px;
+  --pad: 14px;
+}
+
+/* ── 2) 기본 설정 ─────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: #faf9fd;
-  color: #373541;
+  margin: 0;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans KR", sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  background:
+    radial-gradient(900px 320px at 50% -120px, var(--bg-glow) 0%, rgba(255, 255, 255, 0) 70%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
 }
 
-button, input, select, textarea {
-  font: inherit;
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+img {
+  max-width: 100%;
 }
 
 button {
+  font: inherit;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 button:active {
   transform: scale(0.98);
 }
 
-input, select, textarea {
+.eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #b58d82;
+}
+
+.muted,
+.hint {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+/* ── 3) 레이아웃 ──────────────────────────────────────────────────────── */
+.shell {
   width: 100%;
-  min-height: 48px;
-  padding: 12px 15px;
-  border: 1px solid #e9e4f0;
-  border-radius: 15px;
-  background: #fff;
-  color: #373541;
-  outline: none;
-}
-
-input:focus, select:focus, textarea:focus {
-  border-color: #c7b5e5;
-  box-shadow: 0 0 0 3px #c7b5e533;
-}
-
-button.primary, .primary {
-  border: 0;
-  border-radius: 15px;
-  background: #a995d0;
-  color: white;
-  min-height: 48px;
-  padding: 12px 20px;
-  font-weight: 700;
-  box-shadow: 0 5px 14px #a995d033;
-}
-
-button.ghost, .ghost {
-  border: 1px solid #e9e4f0;
-  border-radius: 13px;
-  background: white;
-  color: #777083;
-  padding: 10px 14px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px var(--pad) 44px;
 }
 
 .card {
-  border: 1px solid #eeeaf3;
-  border-radius: 21px;
-  background: white;
-  padding: 18px;
-  box-shadow: 0 5px 18px #51436b0a;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 16px;
 }
 
-.tab-menu button {
-  border: 1px solid #e9e4f0;
-  border-radius: 14px;
-  background: white;
-  color: #777083;
-  padding: 11px 13px;
+.card + .card {
+  margin-top: 14px;
 }
 
-@media (max-width: 380px) {
-  .shell {
-    width: calc(100% - 28px);
-  }
-}
-
-/* 정가네 홈 화면 상단 */
-.topbar {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 8px;
-  padding: 12px 0;
-}
-
-.topbar .brothers-home-image {
-  display: block;
-  width: 100%;
-  max-width: 300px;
-  height: auto;
-  margin: 0 auto 8px;
-  border-radius: 22px;
-}
-
-.topbar .eyebrow {
-  color: #a18bc8;
-  font-size: 11px;
-  letter-spacing: 0.2em;
-}
-
-.topbar h1 {
-  margin: 8px 0;
-  font-size: 34px;
-  color: #514766;
-  letter-spacing: -0.06em;
-}
-
-.topbar p {
+/* 덧대어진 예전 화면에서 카드가 중첩된 경우 납작하게 펴 준다 */
+.card .card {
   margin: 0;
-  color: #9991a4;
-  font-size: 13px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.topbar .logout-button {
-  position: absolute;
-  top: 12px;
-  right: 0;
+.shell h1,
+.shell h2,
+.shell h3 {
+  color: var(--brown-d);
+  letter-spacing: -0.03em;
 }
 
-/* 정가네 로그아웃 버튼 */
-.logout-button {
-  flex-shrink: 0;
-  border: 1px solid #e9e2f2;
-  border-radius: 20px;
-  background: #fff;
-  color: #9585b3;
-  padding: 8px 13px;
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: 0 3px 10px rgba(100, 80, 130, 0.06);
+.shell h1 {
+  font-size: 23px;
+  font-weight: 800;
 }
 
-.logout-button:hover {
-  background: #f5f1fb;
+.shell h2 {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0 0 6px;
 }
 
-/* 정가네 마트 행사 카드 */
-.event-record {
-  margin-top: 12px;
-  padding: 16px;
-  border: 1px solid #eee8f5;
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 4px 14px rgba(100, 80, 130, 0.05);
-}
-
-.event-record strong {
-  display: block;
-  margin-bottom: 9px;
-  color: #514766;
+.shell h3 {
   font-size: 15px;
+  font-weight: 800;
+  margin: 0 0 6px;
 }
 
-.event-record p {
-  margin: 6px 0;
-  color: #827b8e;
+.shell p {
+  color: var(--ink-2);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
-.event-record .ghost {
-  margin-top: 8px;
+.page-header {
+  margin: 0 2px 14px;
 }
 
-/* 장보기 체크박스 크기 조정 */
-#shoppingList label {
+.page-header h1 {
+  margin: 6px 0 4px;
+}
+
+.page-header p {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.home-note {
+  margin-top: 20px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* ── 4) 헤더 · 빠른 이동 탭 ───────────────────────────────────────────── */
+.fam-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  margin: 0 calc(-1 * var(--pad)) 12px;
+  padding: 10px var(--pad) 0;
+  background: linear-gradient(
+    180deg,
+    rgba(251, 246, 239, 0.99) 74%,
+    rgba(251, 246, 239, 0)
+  );
+  backdrop-filter: blur(8px);
+}
+
+.fh-row {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-#shoppingList input[type="checkbox"] {
-  width: 18px;
-  min-width: 18px;
-  height: 18px;
-  min-height: 18px;
+.fh-logo {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  background: linear-gradient(140deg, #ffe9ce, #f8d6b6);
+  border: 1px solid #efd3b4;
+  box-shadow: var(--shadow-s);
+}
+
+.fh-brand {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.fh-brand strong {
+  font-size: 16px;
+  font-weight: 850;
+  letter-spacing: -0.4px;
+  color: #4a3a2c;
+}
+
+.fh-brand small {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fh-logout {
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 750;
+  box-shadow: var(--shadow-s);
+}
+
+.fh-logout:hover {
+  background: var(--card-2);
+}
+
+.qtabs {
+  display: flex;
+  gap: 5px;
+  margin: 9px calc(-1 * var(--pad)) 0;
+  padding: 2px var(--pad) 9px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.qtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.qtab {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 54px;
+  min-height: 48px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.qtab .qtab-ic {
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.qtab.on {
+  background: linear-gradient(160deg, var(--brown), #a9743f);
+  color: #fff6e7;
+  box-shadow: 0 6px 14px rgba(138, 90, 43, 0.26);
+}
+
+.qtab:not(.on):hover {
+  background: rgba(255, 255, 255, 0.75);
+}
+
+/* ── 5) 버튼 · 배지 ───────────────────────────────────────────────────── */
+.primary,
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(160deg, var(--brown), #a9743f);
+  color: #fff9f0;
+  font-size: 14.5px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(138, 90, 43, 0.22);
+}
+
+.primary:hover,
+.primary-button:hover {
+  filter: brightness(1.04);
+}
+
+.soft-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--brown-d);
+  font-size: 12.5px;
+  font-weight: 750;
+  box-shadow: var(--shadow-s);
+}
+
+.soft-button.on {
+  background: linear-gradient(160deg, var(--brown), #a9743f);
+  border-color: var(--brown);
+  color: #fff6e7;
+  box-shadow: 0 4px 12px rgba(138, 90, 43, 0.22);
+}
+
+.ghost {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ghost:hover {
+  background: var(--card-2);
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  margin: 0 0 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffdf9;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 750;
+  box-shadow: var(--shadow-s);
+}
+
+.back-button:hover {
+  background: var(--card-2);
+}
+
+.small-button {
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+.small-button.danger,
+.danger {
+  color: #b95c45;
+  border-color: #f0d3c9;
+  background: #fdf3ef;
+}
+
+/* ── 6) 폼 요소 ───────────────────────────────────────────────────────── */
+label {
+  display: block;
+  color: #6b5a4a;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+
+label + label,
+label + input,
+input + label,
+label + select,
+label + textarea,
+label + button {
+  margin-top: 10px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 11px 13px;
+  border: 1px solid #e8dbcb;
+  border-radius: 13px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+label > input:not([type="checkbox"]):not([type="radio"]),
+label > select,
+label > textarea {
+  display: block;
+  margin-top: 6px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #bcae9f;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #d9b98c;
+  box-shadow: 0 0 0 3px #f9eedc;
+}
+
+textarea {
+  min-height: 92px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
   margin: 0;
   padding: 0;
-  accent-color: #a995d0;
-  flex-shrink: 0;
+  accent-color: var(--brown);
 }
 
-/* 정가네 아이들 성장 카드 */
-#growthChildren .menu-card {
-  min-height: 145px;
-  border: 1px solid #eee8f5;
+form {
+  margin: 0;
+}
+
+.card form + * {
+  margin-top: 12px;
+}
+
+/* ── 7) 로그인 ────────────────────────────────────────────────────────── */
+.login-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 24px;
+  padding-bottom: 32px;
+}
+
+.login-card {
+  width: 100%;
+  padding: 30px 20px 26px;
+  text-align: center;
+}
+
+.login-badge {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  background: linear-gradient(140deg, #ffe9ce, #f8d6b6);
+  border: 1px solid #efd3b4;
+  box-shadow: var(--shadow-s);
+}
+
+.login-card .eyebrow {
+  color: #b58d82;
+}
+
+.login-card h1 {
+  margin: 6px 0 10px;
+  font-size: 30px;
+  font-weight: 850;
+  letter-spacing: -0.06em;
+}
+
+.login-card p {
+  margin: 0 0 20px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.login-note {
+  display: block;
+  margin-top: 12px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+/* ── 8) 홈 ────────────────────────────────────────────────────────────── */
+.welcome {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #f2ddc6;
   border-radius: 22px;
-  background: linear-gradient(145deg, #fff 55%, #f7f3fc);
-  box-shadow: 0 5px 16px rgba(100, 80, 130, 0.06);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  background: linear-gradient(150deg, #fff6e9, #ffe7d3 55%, #fbdccf);
+  box-shadow: var(--shadow);
 }
 
-#growthChildren .menu-card:active {
-  transform: scale(0.97);
+.welcome-photo {
+  display: block;
+  width: 100%;
+  height: 132px;
+  object-fit: cover;
+  object-position: center 32%;
 }
 
-#growthChildren .menu-icon {
-  font-size: 25px;
+.welcome-body {
+  padding: 13px 16px 15px;
+}
+
+.welcome h1 {
+  margin: 3px 0 3px;
+  font-size: 21px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+}
+
+.welcome p {
+  color: #8b6f58;
+  font-size: 12.5px;
+}
+
+.home-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 18px 2px 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 850;
+  letter-spacing: -0.2px;
+}
+
+.home-title .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.menu-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 108px;
+  padding: 14px 13px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: inherit;
+  text-align: left;
+  box-shadow: var(--shadow-s);
+}
+
+.menu-card:active {
+  transform: scale(0.975);
+}
+
+.menu-icon {
+  font-size: 23px;
+  line-height: 1.1;
+}
+
+.menu-card strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #4a3a2c;
+  letter-spacing: -0.3px;
+}
+
+.menu-card small {
+  padding-right: 14px;
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.menu-arrow {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  color: #cbb8a3;
+  font-size: 14px;
+}
+
+.menu-card-1 { background: linear-gradient(150deg, #fff8ee, #fdf0e0); }
+.menu-card-2 { background: linear-gradient(150deg, #f4f9ef, #e9f2e0); }
+.menu-card-3 { background: linear-gradient(150deg, #eef7f4, #e2f0ea); }
+.menu-card-4 { background: linear-gradient(150deg, #fff6ef, #fde9e2); }
+.menu-card-5 { background: linear-gradient(150deg, #fdf7e6, #f7ecd2); }
+.menu-card-6 { background: linear-gradient(150deg, #f3f5fa, #e8ecf5); }
+.menu-card-7 { background: linear-gradient(150deg, #f8f3ec, #efe5d8); }
+
+/* ── 9) 화면별 ────────────────────────────────────────────────────────── */
+
+/* 공통 목록·설정 */
+.settings-list {
+  display: grid;
+  gap: 9px;
+  margin: 10px 0 14px;
+}
+
+.setting-item {
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 15px;
+  background: var(--card-2);
+}
+
+.setting-item h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--brown-d);
+}
+
+.growth-record {
+  margin-top: 9px;
+  padding: 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--card-2);
+}
+
+.growth-record strong {
+  color: var(--brown-d);
+  font-size: 13.5px;
+}
+
+.growth-record p {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+}
+
+.growth-record label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 장보기 · 마트 행사 */
+.tab-menu {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 10px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tab-menu::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-menu .soft-button {
+  flex: 0 0 auto;
+}
+
+.event-record {
+  margin-top: 9px;
+  padding: 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--card-2);
+}
+
+.event-record strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--brown-d);
+  font-size: 13.5px;
+}
+
+.event-record p {
+  margin: 4px 0;
+  font-size: 12.5px;
+}
+
+.event-record .ghost {
+  margin-top: 7px;
+}
+
+#shoppingList label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+/* 아이들 성장 */
+.growth-photo {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin: 4px auto 16px;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
+#growthChildren .menu-card {
+  justify-content: center;
+  gap: 6px;
+  min-height: 96px;
 }
 
 #growthChildren .menu-card strong {
-  color: #514766;
-  font-size: 17px;
+  font-size: 15px;
 }
 
-#growthChildren .menu-card small {
-  color: #958ba5;
-  font-size: 12px;
-}
-
-/* 정가네 성장 상세 화면 */
 .growth-empty {
-  padding: 22px 15px;
-  border-radius: 18px;
-  background: #f8f5fc;
-  color: #898098;
+  padding: 20px 14px;
+  border-radius: 16px;
+  background: var(--card-2);
+  color: var(--ink-3);
   text-align: center;
 }
 
 .growth-empty p {
-  margin: 6px 0;
-  font-size: 13px;
+  margin: 4px 0;
+  font-size: 12.5px;
 }
 
-.growth-record {
-  margin-top: 10px;
-  padding: 15px;
-  border: 1px solid #eee8f5;
-  border-radius: 17px;
-  background: #fff;
+#growthForm {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
 }
 
-.growth-record strong {
-  color: #514766;
-  font-size: 14px;
+#growthForm button {
+  margin-top: 8px;
 }
 
-.growth-record p {
-  margin: 7px 0 0;
-  color: #827b8e;
-  font-size: 13px;
-}
-
-#growthForm input {
-  margin-bottom: 12px;
-}
-
-/* 정가네 기관별 급식표 카드 */
+/* 급식표 */
 .meal-institution-card {
-  margin: 18px 0;
-  padding: 18px;
-  border: 1px solid #eee8f5;
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 5px 18px rgba(100, 80, 130, 0.06);
+  margin: 14px 0 0;
+  padding: 15px;
+  border: 1px solid var(--line-soft);
+  border-radius: 18px;
+  background: var(--card-2);
 }
 
 .meal-institution-card h3 {
-  margin: 0 0 6px;
-  color: #514766;
-  font-size: 18px;
+  margin: 0 0 3px;
+  font-size: 16px;
 }
 
 .meal-institution-card > p {
-  margin: 0 0 14px;
-  color: #9991a4;
-  font-size: 12px;
+  margin: 0 0 11px;
+  color: var(--ink-3);
+  font-size: 11.5px;
 }
 
 .meal-image-area {
   overflow: hidden;
-  border-radius: 16px;
-  background: #f8f5fc;
+  border-radius: 14px;
+  background: #f8f1e6;
 }
 
 .meal-preview {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 16px;
+  border-radius: 14px;
 }
 
 .empty-preview {
   display: flex;
-  min-height: 150px;
+  min-height: 130px;
   align-items: center;
   justify-content: center;
-  color: #958ba5;
-  font-size: 13px;
+  padding: 14px;
+  color: var(--ink-3);
+  font-size: 12.5px;
   text-align: center;
 }
 
-/* 급식표 사진 업로드 */
 .meal-upload-label,
 .meal-note-label {
   display: block;
-  margin-top: 16px;
-  color: #6f6482;
-  font-size: 13px;
-  font-weight: 600;
+  margin-top: 12px;
+  color: #6b5a4a;
+  font-size: 12.5px;
+  font-weight: 750;
 }
 
 .meal-photo-input {
   display: block;
-  margin-top: 9px;
-  padding: 12px;
-  min-height: auto;
-  border: 1px dashed #cdbfe2;
-  border-radius: 14px;
-  background: #faf8fd;
-  font-size: 12px;
+  margin-top: 6px;
+  min-height: 0;
+  padding: 10px;
+  border: 1px dashed #d8c2a4;
+  border-radius: 13px;
+  background: #fffaf3;
+  font-size: 11.5px;
 }
 
 .meal-note-label textarea {
-  display: block;
-  margin-top: 9px;
-  min-height: 80px;
-  resize: vertical;
-  box-sizing: border-box;
+  min-height: 70px;
 }
 
-/* 정가네 집안일 카드 */
+.meal-institution-card [data-save-meal] {
+  margin-top: 12px;
+}
+
+.meal-institution-card .soft-button {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.meal-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 12px;
+}
+
+.meal-calendar-head strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--brown-d);
+  white-space: nowrap;
+}
+
+.meal-calendar-head .soft-button {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  font-size: 11.5px;
+}
+
+.meal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 5px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.meal-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.meal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.meal-day.on {
+  border-color: #d9b98c;
+  background: linear-gradient(160deg, #fff3e2, #f9e2c6);
+  color: var(--brown-d);
+  box-shadow: 0 0 0 2px #f9eedc;
+}
+
+.meal-day-mark {
+  color: #c08a4e;
+  font-size: 8px;
+  line-height: 1;
+}
+
+.meal-detail {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.meal-detail label {
+  margin-top: 10px;
+}
+
+.meal-detail textarea {
+  min-height: 60px;
+}
+
+.meal-detail .primary-button {
+  margin-top: 14px;
+}
+
+/* 집안 관리 */
 .house-task-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 16px;
-  border: 1px solid #eee8f5;
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 4px 14px rgba(100, 80, 130, 0.05);
+  gap: 10px;
+  margin-top: 9px;
+  padding: 12px 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--card-2);
 }
 
 .house-task-card label {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
-  color: #514766;
-  font-size: 14px;
-}
-
-.house-task-card input[type="checkbox"] {
-  width: 19px;
-  min-width: 19px;
-  height: 19px;
-  min-height: 19px;
-  margin: 0;
-  padding: 0;
-  accent-color: #a995d0;
-  flex-shrink: 0;
+  color: var(--ink);
+  font-size: 13.5px;
 }
 
 .house-task-card button {
-  flex-shrink: 0;
+  flex: 0 0 auto;
 }
 
-/* 집안일 진행 상황 */
 #houseProgress {
-  margin: 10px 0 16px;
-  padding: 12px 15px;
-  border-radius: 14px;
-  background: #f7f3fc;
-  color: #827398;
-  font-size: 13px;
-  font-weight: 600;
+  margin: 6px 0 4px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--brown-l);
+  color: #7d5a34;
+  font-size: 12.5px;
+  font-weight: 750;
 }
 
-/* 집안일 추가 영역 */
 #houseForm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-#houseForm input {
-  box-sizing: border-box;
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
 }
 
 #houseForm button {
   width: 100%;
 }
 
-/* 정가네 공통 뒤로가기 버튼 */
-.back-button {
-  display: inline-flex;
+/* 가계부 */
+.shell .card h1 {
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+}
+
+.shell .card > h2:first-child {
+  margin-top: 0;
+}
+
+/* 카드 / 멤버십 */
+.page-section {
+  display: block;
+}
+
+.section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 2px 12px;
+}
+
+.section-heading h2 {
+  margin: 0 0 2px;
+  font-size: 19px;
+}
+
+.section-heading p {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.summary-card {
+  min-width: 0;
+  padding: 12px 11px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow: var(--shadow-s);
+}
+
+.summary-card span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.summary-card strong {
+  display: block;
+  color: var(--brown-d);
+  font-size: 15px;
+  font-weight: 850;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.card-membership-item {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow-s);
+}
+
+.benefit-card-summary {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 42px;
-  margin-bottom: 18px;
-  padding: 9px 16px;
-  border: 1px solid #e9e2f2;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  list-style: none;
+  cursor: pointer;
+  background: linear-gradient(150deg, #fffdf9, #fff6ea);
+}
+
+.benefit-card-summary::-webkit-details-marker {
+  display: none;
+}
+
+.benefit-card-summary > span:first-child {
+  min-width: 0;
+}
+
+.benefit-card-summary strong {
+  display: block;
+  color: var(--brown-d);
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.benefit-card-summary small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.benefit-card-summary > span:last-child {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--brown-l);
+  color: #7d5a34;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.card-membership-content {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.form-grid,
+.benefit-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.form-grid label,
+.benefit-form-grid label {
+  min-width: 0;
+}
+
+.tier-add-box,
+.tier-cap-list {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
   border-radius: 14px;
+  background: var(--card-2);
+}
+
+.tier-add-box > strong,
+.tier-cap-list > strong {
+  color: var(--brown-d);
+  font-size: 12.5px;
+}
+
+.tier-add-box small {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.tier-add-row {
+  display: flex;
+  gap: 8px;
+}
+
+.tier-add-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tier-add-row button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: #fff;
-  color: #827398;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 3px 10px rgba(100, 80, 130, 0.05);
-}
-
-.back-button:hover {
-  background: #f7f3fc;
-}
-
-/* 정가네 공통 화면 제목 */
-.shell h1,
-.shell h2 {
-  color: #514766;
-  letter-spacing: -0.04em;
-}
-
-.shell h1 {
-  font-size: 25px;
+  color: var(--brown-d);
+  font-size: 12px;
   font-weight: 750;
 }
 
-.shell h2 {
-  font-size: 21px;
-  font-weight: 700;
-  margin-top: 8px;
-}
-
-.shell .eyebrow {
-  color: #a18bc8;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
-/* 정가네 공통 화면 여백 */
-.shell {
-  padding-top: 22px;
-  padding-bottom: 40px;
-}
-
-.shell > .card {
-  margin-bottom: 18px;
-}
-
-.shell > section.card + section.card {
-  margin-top: 18px;
-}
-
-.shell h2 + p {
-  line-height: 1.6;
-  color: #92899f;
+.page-section h4 {
+  margin: 2px 0 0;
+  color: var(--brown-d);
   font-size: 13px;
+  font-weight: 800;
 }
 
-/* ===== 카드 / 멤버십 화면 ===== */
-
-.benefit-summary {
-  margin: 18px 0;
-  background: linear-gradient(135deg, #f8f4ff, #fff);
-  border: 1px solid #eee8f5;
-}
-
-.benefit-summary p {
-  margin: 0 0 8px;
-  color: #958ba5;
-  font-size: 13px;
-}
-
-.benefit-summary strong {
-  display: block;
-  color: #514766;
-  font-size: 24px;
-}
-
-.benefit-summary small {
-  display: block;
-  margin-top: 8px;
-  color: #898098;
-}
-
-.benefit-section {
-  margin-top: 18px;
-}
-
-.benefit-section h2 {
-  color: #514766;
-  font-size: 19px;
-  margin: 0 0 12px;
-}
-
-.benefit-section > p {
-  color: #898098;
-  font-size: 13px;
-}
-
-.benefit-section form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.benefit-section label {
-  display: block;
-  color: #655d72;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.benefit-section input,
-.benefit-section select,
-.benefit-section textarea {
-  display: block;
-  width: 100%;
-  margin-top: 7px;
-  padding: 12px;
-  border: 1px solid #e9e4f0;
-  border-radius: 13px;
+.page-section button {
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
   background: #fff;
-  color: #514766;
-  font: inherit;
-  font-size: 14px;
+  color: var(--brown-d);
+  font-size: 12px;
+  font-weight: 750;
 }
 
-.benefit-section textarea {
-  resize: vertical;
+.page-section button:hover {
+  background: var(--card-2);
 }
 
-.benefit-section .primary-button {
+.page-section [data-add-benefit],
+.page-section [data-add-card] {
+  background: linear-gradient(160deg, var(--brown), #a9743f);
+  border: 0;
+  color: #fff7ea;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(138, 90, 43, 0.2);
+}
+
+.page-section [data-add-benefit] {
   width: 100%;
-  margin-top: 5px;
+  min-height: 42px;
 }
 
-.benefit-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.benefit-list,
-.membership-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.benefit-card,
-.membership-item {
-  padding: 16px;
-  border: 1px solid #eee8f5;
-  border-radius: 18px;
-  background: #fff;
-}
-
-.benefit-card-title,
-.benefit-item-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.benefit-card-title strong,
-.benefit-item-heading strong {
-  color: #514766;
-  font-size: 15px;
-}
-
-.benefit-card-content {
-  margin-top: 14px;
-}
-
-.benefit-item {
-  padding: 14px 0;
-  border-top: 1px solid #f0edf4;
-}
-
-.benefit-item:first-child {
-  border-top: 0;
-}
-
-.benefit-item p,
-.membership-item p {
-  margin: 7px 0;
-  color: #827b8e;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.benefit-usage {
-  margin-top: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #f8f5fc;
-}
-
-.benefit-remaining {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  color: #827b8e;
-  font-size: 13px;
-}
-
-.benefit-remaining strong {
-  color: #76609e;
-  font-size: 16px;
-}
-
-.benefit-history {
-  margin-top: 12px;
-  color: #827b8e;
-  font-size: 12px;
-}
-
-.benefit-history summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.benefit-empty {
-  padding: 16px;
-  border-radius: 14px;
-  background: #f8f5fc;
-  color: #958ba5;
-  font-size: 13px;
-  text-align: center;
-}
-
-.membership-item .membership-fee {
-  color: #76609e;
-  font-weight: 700;
-}
-
-.membership-item small {
-  color: #958ba5;
-  font-size: 12px;
-}
-
-@media (max-width: 380px) {
-  .benefit-form-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-
-/* 여러 카드 혜택 입력 */
-.benefit-summary-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.benefit-summary-grid > div {
-  padding: 13px;
-  border-radius: 14px;
-  background: #f8f5fc;
-}
-
-.benefit-summary-grid small {
-  display: block;
-  color: #898098;
-  font-size: 12px;
-}
-
-.benefit-summary-grid b {
-  display: block;
-  margin-top: 7px;
-  color: #76609e;
-  font-size: 18px;
+.page-section [data-delete-card] {
+  color: #b95c45;
+  border-color: #f0d3c9;
+  background: #fdf3ef;
 }
 
 .benefit-entry-row {
-  padding: 16px;
-  margin-bottom: 12px;
-  border: 1px solid #eee8f5;
-  border-radius: 16px;
-  background: #fcfbfe;
+  display: block;
+  padding: 0;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.benefit-accordion-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 11px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.benefit-accordion-summary::-webkit-details-marker {
+  display: none;
+}
+
+.benefit-accordion-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.benefit-accordion-title strong {
+  color: var(--brown-d);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.benefit-accordion-title small {
+  color: var(--ink-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.benefit-accordion-remaining {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--brown-l);
+  color: #7d5a34;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.benefit-accordion-content {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--line-soft);
+  background: #fffdf9;
 }
 
 .benefit-entry-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
-  color: #514766;
-}
-
-#addBenefitRow {
-  width: 100%;
-  margin-bottom: 10px;
-}
-
-@media (max-width: 380px) {
-  .benefit-summary-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-
-/* ===== 카드 / 멤버십 화면 디자인 ===== */
-.page-section:has(.card-list) {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  padding: 24px;
-  overflow-x: hidden;
-  color: #393544;
-}
-
-.page-section:has(.card-list) *,
-.page-section:has(.card-list) *::before,
-.page-section:has(.card-list) *::after {
-  box-sizing: border-box;
-}
-
-.page-section:has(.card-list) .section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 22px;
-}
-
-.page-section:has(.card-list) h2,
-.page-section:has(.card-list) h3,
-.page-section:has(.card-list) h4 {
-  color: #393544;
-  margin-bottom: 12px;
-}
-
-.page-section:has(.card-list) p {
-  color: #777181;
-  line-height: 1.6;
-}
-
-.page-section:has(.card-list) .summary-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 20px 0;
-}
-
-.page-section:has(.card-list) .summary-card {
-  background: #fff;
-  border: 1px solid #eee7f4;
-  border-radius: 16px;
-  padding: 18px;
-  min-width: 0;
-}
-
-.page-section:has(.card-list) .summary-card span {
-  display: block;
-  color: #82798f;
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.page-section:has(.card-list) .summary-card strong {
-  font-size: 19px;
-  color: #65558b;
-}
-
-.page-section:has(.card-list) .card-list {
-  display: grid;
-  gap: 14px;
-  margin: 20px 0 28px;
-}
-
-.page-section:has(.card-list) .card-membership-item {
-  background: #fff;
-  border: 1px solid #e9e1f0;
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.page-section:has(.card-list) .benefit-card-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 18px;
-  cursor: pointer;
-  list-style: none;
-  background: #fbf9fd;
-}
-
-.page-section:has(.card-list) .benefit-card-summary::-webkit-details-marker {
-  display: none;
-}
-
-.page-section:has(.card-list) .benefit-card-summary strong,
-.page-section:has(.card-list) .benefit-card-summary small {
-  display: block;
-}
-
-.page-section:has(.card-list) .benefit-card-summary small {
-  color: #898096;
-  margin-top: 5px;
-}
-
-.page-section:has(.card-list) .card-membership-content {
-  padding: 20px;
-  display: grid;
-  gap: 16px;
-}
-
-.page-section:has(.card-list) .form-grid,
-.page-section:has(.card-list) .benefit-form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.page-section:has(.card-list) label {
-  display: grid;
-  gap: 7px;
-  color: #625a70;
-  font-size: 14px;
-  min-width: 0;
-}
-
-.page-section:has(.card-list) input,
-.page-section:has(.card-list) select,
-.page-section:has(.card-list) textarea {
-  width: 100%;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid #e5deeb;
-  border-radius: 10px;
-  background: #fff;
-  color: #393544;
-  font: inherit;
-}
-
-.page-section:has(.card-list) button {
-  border: 0;
-  border-radius: 10px;
-  padding: 11px 16px;
-  background: #e9e2f4;
-  color: #594a78;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.page-section:has(.card-list) button:hover {
-  background: #ddd2ee;
-}
-
-.page-section:has(.card-list) button.danger,
-.page-section:has(.card-list) .danger {
-  background: #f9e9ed;
-  color: #a65d70;
-}
-
-.page-section:has(.card-list) .tier-add-box,
-.page-section:has(.card-list) .tier-cap-list,
-.page-section:has(.card-list) .benefit-entry-row {
-  background: #faf8fc;
-  border: 1px solid #eee7f4;
-  border-radius: 13px;
-  padding: 16px;
-  display: grid;
-  gap: 12px;
-}
-
-.page-section:has(.card-list) .tier-add-row {
-  display: flex;
   gap: 8px;
 }
 
-.page-section:has(.card-list) .tier-add-row input {
+.benefit-entry-heading strong {
+  color: var(--brown-d);
+  font-size: 12.5px;
+}
+
+.benefit-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.benefit-summary span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--line-soft);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.membership-section {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow-s);
+}
+
+.membership-section h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+#membership-form {
+  display: grid;
+  gap: 9px;
+  margin: 10px 0 14px;
+}
+
+#membership-form button {
+  width: 100%;
+  min-height: 42px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(160deg, var(--brown), #a9743f);
+  color: #fff7ea;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.membership-list {
+  display: grid;
+  gap: 7px;
+}
+
+.membership-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card-2);
+  font-size: 12.5px;
+}
+
+.membership-item strong {
   flex: 1;
   min-width: 0;
-}
-
-.page-section:has(.card-list) .benefit-entry-heading,
-.page-section:has(.card-list) .benefit-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.page-section:has(.card-list) .benefit-summary {
-  color: #756b83;
+  color: var(--brown-d);
   font-size: 13px;
 }
 
-.page-section:has(.card-list) .membership-section {
-  background: #fff;
-  border: 1px solid #eee7f4;
-  border-radius: 16px;
-  padding: 20px;
-}
-
-.page-section:has(.card-list) #membership-form {
-  display: grid;
-  gap: 12px;
-  margin: 16px 0;
-}
-
-.page-section:has(.card-list) .membership-list {
-  display: grid;
-  gap: 10px;
-}
-
-.page-section:has(.card-list) .membership-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 14px;
-  background: #faf8fc;
-  border-radius: 12px;
-}
-
-@media (max-width: 600px) {
-  .page-section:has(.card-list) {
-    padding: 16px;
-  }
-
-  .page-section:has(.card-list) .summary-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .page-section:has(.card-list) .form-grid,
-  .page-section:has(.card-list) .benefit-form-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ===== 혜택별 접기 / 펼치기 ===== */
-.page-section:has(.card-list) .benefit-entry-row {
-  display: block;
-  padding: 0;
-  overflow: hidden;
-}
-
-.page-section:has(.card-list) .benefit-accordion-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  cursor: pointer;
-  list-style: none;
-  background: #fff;
-}
-
-.page-section:has(.card-list) .benefit-accordion-summary::-webkit-details-marker {
-  display: none;
-}
-
-.page-section:has(.card-list) .benefit-accordion-summary::after {
-  content: "＋";
-  color: #827b91;
-  font-size: 18px;
-  flex-shrink: 0;
-}
-
-.page-section:has(.card-list) .benefit-entry-row[open] > .benefit-accordion-summary::after {
-  content: "−";
-}
-
-.page-section:has(.card-list) .benefit-accordion-title {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.page-section:has(.card-list) .benefit-accordion-title small {
-  color: #817b8b;
+.membership-item span {
+  flex: 0 0 auto;
+  color: var(--ink-2);
   font-size: 12px;
-  font-weight: normal;
 }
 
-.page-section:has(.card-list) .benefit-accordion-remaining {
-  color: #6d638d;
+/* 핫딜 */
+#deal-unit-preview {
   font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
+  font-weight: 800;
+  color: var(--brown-d);
 }
 
-.page-section:has(.card-list) .benefit-accordion-content {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border-top: 1px solid #eeeaf3;
-  background: #fcfbfe;
+#deal-search {
+  margin-bottom: 12px;
 }
 
-@media (max-width: 600px) {
-  .page-section:has(.card-list) .benefit-accordion-summary {
-    padding: 13px;
+/* ── 10) 모바일 대응 ──────────────────────────────────────────────────── */
+@media (max-width: 420px) {
+  :root {
+    --pad: 12px;
+  }
+
+  .shell {
+    padding-bottom: 40px;
+  }
+
+  .card {
+    padding: 16px 14px;
+    border-radius: 18px;
+  }
+
+  .qtab {
+    min-width: 52px;
+    padding: 5px 7px;
+  }
+}
+
+@media (max-width: 360px) {
+  .menu-grid {
     gap: 8px;
   }
 
-  .page-section:has(.card-list) .benefit-accordion-content {
-    padding: 13px;
+  .menu-card {
+    min-height: 102px;
+    padding: 12px 11px 11px;
   }
 
-  .page-section:has(.card-list) .benefit-accordion-title small {
-    font-size: 11px;
+  .menu-card strong {
+    font-size: 13px;
+  }
+
+  .menu-card small {
+    font-size: 10.5px;
+  }
+
+  .form-grid,
+  .benefit-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 480px) {
+  .summary-grid {
+    gap: 10px;
+  }
+
+  .summary-card strong {
+    font-size: 16px;
+  }
+
+  .summary-card span {
+    font-size: 11.5px;
   }
 }
