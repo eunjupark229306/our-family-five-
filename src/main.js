@@ -88,6 +88,8 @@ new MutationObserver(() => {
 
   const stripBox = strip.getBoundingClientRect();
   const activeBox = active.getBoundingClientRect();
+  if (!strip.clientWidth || !activeBox.width) return;
+
   strip.scrollLeft += activeBox.left - stripBox.left - (strip.clientWidth - activeBox.width) / 2;
 }).observe(app, { childList: true });
 
