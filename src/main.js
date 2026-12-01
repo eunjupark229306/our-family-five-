@@ -80,6 +80,17 @@ app.addEventListener("click", async event => {
   }
 });
 
+// 화면이 바뀔 때 현재 탭이 탭 바 가운데로 오도록 살짝 스크롤한다.
+new MutationObserver(() => {
+  const strip = app.querySelector(".qtabs");
+  const active = strip && strip.querySelector(".qtab.on");
+  if (!strip || !active) return;
+
+  const stripBox = strip.getBoundingClientRect();
+  const activeBox = active.getBoundingClientRect();
+  strip.scrollLeft += activeBox.left - stripBox.left - (strip.clientWidth - activeBox.width) / 2;
+}).observe(app, { childList: true });
+
 
 
 const institutionTypes = ["어린이집", "유치원", "초등학교", "중학교", "고등학교", "기타"];
