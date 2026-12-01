@@ -748,6 +748,24 @@ form {
   color: var(--ink);
 }
 
+#shoppingList .growth-record,
+#fridgeList .growth-record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#shoppingList .growth-record label {
+  flex: 1;
+  min-width: 0;
+}
+
+#fridgeList .growth-record strong {
+  flex: 1;
+  min-width: 0;
+}
+
 /* 아이들 성장 */
 .growth-photo {
   display: block;
