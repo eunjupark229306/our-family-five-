@@ -197,9 +197,60 @@ async function loadFamilySettings() {
   return saved;
 }
 
+// 메인 화면 메모장 (family_data의 "가족 메모장" 키에 모아 둔다 — 기기 간 그대로 열린다)
+const MEMO_KEY = "가족 메모장";
+const MEMO_LIMIT = 100;
+
+function memoStamp(iso) {
+  const date = new Date(iso);
+  if (isNaN(date)) return "";
+  const now = new Date();
+  let hours = date.getHours();
+  const ampm = hours < 12 ? "오전" : "오후";
+  hours = hours % 12 || 12;
+  const time = `${ampm} ${hours}:${String(date.getMinutes()).padStart(2, "0")}`;
+  if (date.toDateString() === now.toDateString()) return `오늘 ${time}`;
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 ${time}`;
+}
+
+function linkifyMemo(text) {
+  return esc(text).replace(/https?:\/\/[^\s<]+/g, url =>
+    `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
+  );
+}
+
+function legacyCopy(text) {
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-2000px";
+    area.style.left = "-2000px";
+    area.style.fontSize = "16px";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    try { area.setSelectionRange(0, area.value.length); } catch (_) {}
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    return !!ok;
+  } catch (error) {
+    console.warn("copy:", error);
+    return false;
+  }
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+
 async function renderHome() {
   app.innerHTML = `
-    <main class="shell">
+    <main class="shell" data-page="home">
       ${appHeader("home")}
 
       <section class="welcome">
@@ -211,17 +262,27 @@ async function renderHome() {
         </div>
       </section>
 
-      <div class="home-title"><span class="dot"></span>살림 메뉴</div>
+      <section class="card home-memo">
+        <div class="memo-head">
+          <div class="memo-title">
+            <div class="eyebrow">FAMILY MEMO</div>
+            <h2>📝 메모장</h2>
+          </div>
+          <span class="memo-count" id="memo-count">0개</span>
+        </div>
+        <p class="memo-hint">한 번 적으면 폰을 바꿔도 그대로 열려요.</p>
 
-      <section class="menu-grid">
-        ${sections.map(([icon, title, desc], index) => `
-          <button class="menu-card menu-card-${index + 1}" data-section="${esc(title)}">
-            <span class="menu-icon">${icon}</span>
-            <strong>${esc(title)}</strong>
-            <small>${esc(desc)}</small>
-            <span class="menu-arrow">→</span>
-          </button>
-        `).join("")}
+        <textarea id="memo-input" class="memo-input" rows="3"
+          placeholder="적어 둘 내용이나 링크를 붙여넣어 줘. 줄바꿈도 그대로 남아."></textarea>
+        <div class="memo-bar">
+          <button type="button" class="primary-button memo-save" id="memo-save">💾 저장</button>
+          <button type="button" class="soft-button memo-refresh" id="memo-refresh" aria-label="메모 새로고침">⟳</button>
+        </div>
+        <div class="memo-status" id="memo-status" aria-live="polite"></div>
+
+        <div class="memo-list" id="memo-list">
+          <div class="memo-empty">메모를 불러오는 중…</div>
+        </div>
       </section>
 
       <p class="home-note">
@@ -229,10 +290,138 @@ async function renderHome() {
       </p>
     </main>`;
 
-  document.querySelectorAll("[data-section]").forEach(button => {
-    button.addEventListener("click", () => openSection(button.dataset.section));
+  const listBox = document.querySelector("#memo-list");
+  const input = document.querySelector("#memo-input");
+  const saveButton = document.querySelector("#memo-save");
+  const status = document.querySelector("#memo-status");
+  let memos = [];
+  let statusTimer = null;
+
+  const setStatus = message => {
+    if (!status) return;
+    status.textContent = message;
+    clearTimeout(statusTimer);
+    if (message) statusTimer = setTimeout(() => { status.textContent = ""; }, 1800);
+  };
+
+  const draw = () => {
+    if (!listBox) return;
+    document.querySelector("#memo-count").textContent = `${memos.length}개`;
+
+    if (!memos.length) {
+      listBox.innerHTML = `<div class="memo-empty">아직 적어 둔 메모가 없어요.<br>위 칸에 쓰고 <b>💾 저장</b>을 눌러 줘.</div>`;
+      return;
+    }
+
+    listBox.innerHTML = memos.map(memo => `
+      <article class="memo-item">
+        <p class="memo-body">${linkifyMemo(memo.text)}</p>
+        <div class="memo-foot">
+          <span class="memo-time">${esc(memoStamp(memo.createdAt))}</span>
+          <button type="button" class="memo-btn copy" data-memo-copy="${esc(memo.id)}">📋 복사</button>
+          <button type="button" class="memo-btn del" data-memo-del="${esc(memo.id)}">🗑 삭제</button>
+        </div>
+      </article>`).join("");
+  };
+
+  const persist = async next => {
+    const ok = await saveSection(MEMO_KEY, { memos: next });
+    if (ok) memos = next;
+    return ok;
+  };
+
+  const loadMemos = async () => {
+    const saved = await loadSection(MEMO_KEY);
+    if (!listBox || !listBox.isConnected) return;   // 기다리는 사이 다른 화면으로 이동했으면 그만둔다
+    if (saved === undefined) {
+      listBox.innerHTML = `<div class="memo-empty">메모를 불러오지 못했어요.<br>⟳ 를 눌러 다시 시도해 줘.</div>`;
+      return;
+    }
+    memos = Array.isArray(saved?.memos)
+      ? saved.memos
+          .filter(item => item && item.text)
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      : [];
+    draw();
+  };
+
+  saveButton.addEventListener("click", async () => {
+    const text = input.value.replace(/[ \t]+\n/g, "\n").trim();
+    if (!text) {
+      input.focus();
+      setStatus("적어 둘 내용을 먼저 넣어 줘");
+      return;
+    }
+    if (saveButton.disabled) return;
+
+    saveButton.disabled = true;
+    saveButton.textContent = "저장 중…";
+
+    const memo = {
+      id: `memo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      text,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const ok = await persist([memo, ...memos].slice(0, MEMO_LIMIT));
+      if (ok && listBox?.isConnected) {
+        input.value = "";
+        draw();
+        setStatus("저장했어요 ✓");
+      }
+    } finally {
+      if (saveButton.isConnected) {
+        saveButton.disabled = false;
+        saveButton.textContent = "💾 저장";
+      }
+    }
   });
 
+  document.querySelector("#memo-refresh").addEventListener("click", async () => {
+    await loadMemos();
+    setStatus("새로 불러왔어요");
+  });
+
+  listBox.addEventListener("click", async event => {
+    const copyButton = event.target.closest("[data-memo-copy]");
+    if (copyButton) {
+      const memo = memos.find(item => item.id === copyButton.dataset.memoCopy);
+      if (!memo) return;
+      const ok = await copyText(memo.text);
+      if (!ok) {
+        setStatus("복사하지 못했어요 — 메모를 길게 눌러 직접 복사해 줘");
+        return;
+      }
+      copyButton.textContent = "복사됨!";
+      copyButton.classList.add("done");
+      clearTimeout(copyButton._timer);
+      copyButton._timer = setTimeout(() => {
+        if (!copyButton.isConnected) return;
+        copyButton.textContent = "📋 복사";
+        copyButton.classList.remove("done");
+      }, 1400);
+      return;
+    }
+
+    const deleteButton = event.target.closest("[data-memo-del]");
+    if (deleteButton) {
+      const id = deleteButton.dataset.memoDel;
+      if (!confirm("이 메모를 지울까요?")) return;
+      deleteButton.disabled = true;
+      const ok = await persist(memos.filter(item => item.id !== id));
+      if (!ok) {
+        deleteButton.disabled = false;
+        return;
+      }
+      if (listBox.isConnected) {
+        draw();
+        setStatus("메모를 지웠어요");
+      }
+    }
+  });
+
+  await loadMemos();
 }
 
 async function openSection(title) {
@@ -3082,7 +3271,7 @@ async function openHotDeals() {
 
 // 정가네 휴대폰 뒤로가기 처리
 window.addEventListener("popstate", () => {
-  const isHome = Boolean(document.querySelector(".menu-grid"));
+  const isHome = Boolean(document.querySelector('[data-page="home"]'));
 
   if (!isHome) {
     renderHome();

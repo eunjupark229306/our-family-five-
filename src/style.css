@@ -650,6 +650,179 @@ form {
 .menu-card-6 { background: linear-gradient(150deg, #f3f5fa, #e8ecf5); }
 .menu-card-7 { background: linear-gradient(150deg, #f8f3ec, #efe5d8); }
 
+/* 홈 메모장 */
+.home-memo {
+  margin-top: 16px;
+}
+
+.memo-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.memo-title h2 {
+  margin: 2px 0 0;
+}
+
+.memo-count {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border: 1px solid #ecd9c2;
+  border-radius: 999px;
+  background: #f6ecdf;
+  color: #8a6a4a;
+  font-size: 10.5px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.shell .memo-hint {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.memo-input {
+  width: 100%;
+  min-height: 84px;
+  margin-top: 10px;
+  padding: 10px 11px;
+  border: 1.2px solid #ebdcc6;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  outline: 0;
+  resize: vertical;
+  -webkit-appearance: none;
+}
+
+.memo-input:focus {
+  border-color: #d9b98c;
+  box-shadow: 0 0 0 3px #f9eedc;
+}
+
+.memo-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.memo-save {
+  flex: 1;
+  width: auto;
+  min-height: 44px;
+}
+
+.memo-refresh {
+  flex: 0 0 auto;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
+.memo-status {
+  min-height: 16px;
+  margin-top: 4px;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.memo-list {
+  margin-top: 4px;
+}
+
+.memo-item {
+  margin-top: 8px;
+  padding: 11px 12px 9px;
+  border: 1px solid #efe1c8;
+  border-radius: 15px;
+  background: linear-gradient(160deg, #fffdf6, #fffaea);
+  box-shadow: 0 1px 5px rgba(160, 120, 80, 0.05);
+}
+
+.shell .memo-body {
+  max-height: 300px;
+  overflow: auto;
+  color: #4a3a2c;
+  font-size: 12.8px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.memo-body a {
+  color: #3f6ea8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.memo-foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #f0e2ce;
+}
+
+.memo-time {
+  margin-right: auto;
+  color: #b4a593;
+  font-size: 9.6px;
+  font-weight: 700;
+}
+
+.memo-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 850;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.memo-btn.copy {
+  border: 1px solid #dce6f5;
+  background: #eef3fb;
+  color: #4e6c99;
+}
+
+.memo-btn.copy.done {
+  border-color: #cde9d8;
+  background: #e8f5ee;
+  color: #2f7d57;
+}
+
+.memo-btn.del {
+  border: 1px solid #f0dcc2;
+  background: #fdf3e7;
+  color: #a9713f;
+}
+
+.memo-empty {
+  margin-top: 8px;
+  padding: 20px 8px;
+  border: 1px dashed #e8decf;
+  border-radius: 13px;
+  background: #fbfaf7;
+  color: #b4a593;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: center;
+}
+
 /* ── 9) 화면별 ────────────────────────────────────────────────────────── */
 
 /* 공통 목록·설정 */
