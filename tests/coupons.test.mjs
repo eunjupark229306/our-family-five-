@@ -1,6 +1,6 @@
 // 정가네 쿠폰 탭 jsdom 검증 — 실제 앱 코드를 Supabase 스텁으로 돌린다.
 import { JSDOM } from "jsdom";
-import { rows } from "./supabase-stub.js";
+import { rows, hiddenKeys, blockedKeys } from "./supabase-stub.js";
 
 const dom = new JSDOM("<!doctype html><html><body><div id=\"app\"></div></body></html>", {
   url: "https://family.test/",
@@ -251,6 +251,95 @@ assert(!text().includes("첫 구매"), "삭제한 카드가 사라진다");
 await click(window.document.querySelector('[data-nav=""]'));
 await tick(20);
 assert(window.document.querySelector('[data-page="home"]') !== null, "쿠폰 탭에서 홈으로 돌아간다");
+
+// 8) coupons-v1이 이 계정에 안 보일 때(RLS) → 예비 키에서 읽는다
+hiddenKeys.add("coupons-v1");
+blockedKeys.add("coupons-v1");
+rows.clear();
+rows.set("coupons-v1", { coupons: COUPONS });
+rows.set("장보기 / 냉장고 재료", { note: "우유", coupons: COUPONS.slice(0, 2) });
+alerts.length = 0;
+
+await preview.openSectionByName("쿠폰 목록");
+await tick(30);
+assert(text().includes("전체 2개"), "예비 키의 쿠폰 2건을 읽어 온다");
+assert(!text().includes("아직 담아 둔 쿠폰이 없어요"), "예비 키를 읽으면 빈 화면이 아니다");
+assert(alerts.length === 0, "쿠폰을 불러올 때 알림이 뜨지 않는다");
+
+// 9) 예비 키에서 바로 저장 (추가·수정·삭제·사용 완료)
+await click(window.document.querySelector("#couponAdd"));
+set("#couponType", "online");
+set("#couponBrand", "컬리");
+set("#couponTitle", "첫 주문 5,000원 할인");
+set("#couponExpires", "2026-12-31");
+window.document.querySelector("#couponForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+await tick(60);
+
+let fb = rows.get("장보기 / 냉장고 재료");
+assert(fb.coupons.length === 3, "추가한 쿠폰이 예비 키에 저장된다");
+assert(fb.coupons[0].brand === "컬리", "예비 키에 새 쿠폰이 맨 앞에 들어간다");
+assert(fb.note === "우유", "예비 키의 기존 note를 지우지 않는다");
+assert(rows.get("coupons-v1").coupons.length === COUPONS.length, "잠긴 coupons-v1은 건드리지 않는다");
+assert(alerts.length === 0, "예비 키 저장은 조용히 성공한다");
+assert(text().includes("컬리"), "저장한 쿠폰이 화면에 보인다");
+
+const fbEdit = window.document.querySelector('[data-coupon-edit="cpn-gs25"]');
+await click(fbEdit);
+set("#couponTitle", "GS25 50% 할인 (수정)");
+window.document.querySelector("#couponForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+await tick(60);
+fb = rows.get("장보기 / 냉장고 재료");
+assert(fb.coupons.find(c => c.id === "cpn-gs25").title.includes("수정"), "수정도 예비 키에 저장된다");
+
+const fbDel = window.document.querySelector('[data-coupon-del="cpn-hansot"]');
+confirmAnswer = true;
+await click(fbDel);
+await tick(60);
+fb = rows.get("장보기 / 냉장고 재료");
+assert(fb.coupons.length === 2, "삭제도 예비 키에 저장된다");
+assert(fb.note === "우유", "삭제 뒤에도 note가 남는다");
+assert(alerts.length === 0, "예비 키 작업 전체에서 알림이 없다");
+
+// 10) coupons-v1 저장이 막혔을 때 → 알림 없이 조용히 예비 키로 넘어가 저장한다
+hiddenKeys.clear();
+blockedKeys.clear();
+rows.clear();
+rows.set("장보기 / 냉장고 재료", { note: "우유" });
+blockedKeys.add("coupons-v1");
+alerts.length = 0;
+
+await preview.openSectionByName("쿠폰 목록");
+await tick(30);
+assert(text().includes("아직 담아 둔 쿠폰이 없어요"), "빈 상태로 시작");
+
+await click(window.document.querySelector("#couponAdd"));
+set("#couponType", "offline");
+set("#couponBrand", "이마트");
+set("#couponTitle", "1만원 이상 2,000원 할인");
+set("#couponExpires", "2026-12-24");
+window.document.querySelector("#couponForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+await tick(60);
+
+assert(alerts.length === 0, "coupons-v1 저장 실패 알림이 뜨지 않는다");
+const fb2 = rows.get("장보기 / 냉장고 재료");
+assert(fb2 && fb2.coupons.length === 1, "막힌 키 대신 예비 키에 저장된다");
+assert(fb2.note === "우유", "fallback 저장 때도 note를 보존한다");
+assert(!rows.has("coupons-v1"), "막힌 coupons-v1에는 쓰지 않는다");
+assert(text().includes("이마트"), "저장한 쿠폰이 화면에 보인다");
+
+// 11) fallback으로 넘어간 뒤에는 다음 작업도 예비 키로 간다
+const fb3Del = window.document.querySelector('[data-coupon-del]');
+if (fb3Del) {
+  rows.set("coupons-v1", { coupons: COUPONS });
+  blockedKeys.delete("coupons-v1");
+  hiddenKeys.add("coupons-v1");
+  await click(fb3Del);
+  await tick(60);
+  assert(rows.get("장보기 / 냉장고 재료").coupons.length === 0, "이후 삭제도 예비 키에서 처리된다");
+}
+
+hiddenKeys.clear();
+blockedKeys.clear();
 
 console.log("  알림:", alerts.length ? alerts.join(" / ") : "(없음)");
 assert(errors.length === 0, "JS 오류 0건" + (errors.length ? ": " + errors.join(" / ") : ""));

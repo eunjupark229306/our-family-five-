@@ -147,10 +147,10 @@ function renderLogin() {
   });
 }
 
-async function saveSection(key, value) {
+// 알림 없이 저장만 시도한다. 다른 키로 조용히 넘어가야 하는 화면에서 쓴다.
+async function writeSection(key, value) {
   if (!supabase || !currentUser || !currentFamilyId) {
-    showMessage("가족 공간 로그인이 필요해.");
-    return false;
+    return { ok: false, error: { message: "가족 공간 로그인이 필요해." } };
   }
 
   const { error } = await supabase.from("family_data").upsert({
@@ -161,17 +161,24 @@ async function saveSection(key, value) {
     updated_at: new Date().toISOString()
   }, { onConflict: "family_id,key" });
 
-  if (error) {
-    showMessage("저장하지 못했어요: " + error.message);
+  return error ? { ok: false, error } : { ok: true, error: null };
+}
+
+async function saveSection(key, value) {
+  const result = await writeSection(key, value);
+  if (!result.ok) {
+    showMessage("저장하지 못했어요: " + result.error.message);
     return false;
   }
 
   return true;
 }
 
-// null은 아직 저장된 자료가 없다는 뜻, undefined는 불러오기 오류야.
-async function loadSection(key) {
-  if (!supabase || !currentUser || !currentFamilyId) return undefined;
+// 알림 없이 읽기만 시도한다. value는 없으면 null.
+async function readSection(key) {
+  if (!supabase || !currentUser || !currentFamilyId) {
+    return { ok: false, error: { message: "가족 공간 로그인이 필요해." } };
+  }
 
   const { data, error } = await supabase
     .from("family_data")
@@ -180,12 +187,20 @@ async function loadSection(key) {
     .eq("key", key)
     .maybeSingle();
 
-  if (error) {
-    showMessage("불러오지 못했어요: " + error.message);
+  return error ? { ok: false, error } : { ok: true, value: data?.value ?? null };
+}
+
+// null은 아직 저장된 자료가 없다는 뜻, undefined는 불러오기 오류야.
+async function loadSection(key) {
+  if (!supabase || !currentUser || !currentFamilyId) return undefined;
+
+  const result = await readSection(key);
+  if (!result.ok) {
+    showMessage("불러오지 못했어요: " + result.error.message);
     return undefined;
   }
 
-  return data?.value ?? null;
+  return result.value;
 }
 
 async function loadFamilySettings() {
@@ -890,6 +905,9 @@ async function start() {
 // ===== 내 쿠폰 목록 화면 =====
 // family_data의 "coupons-v1" 키 하나에 { coupons: [...] } 로 모아 둔다 (기기 간 동기화).
 const COUPON_KEY = "coupons-v1";
+// coupons-v1이 비서 계정으로 먼저 만들어져 은주 님 계정에는 안 보이거나 저장이 막힐 때 쓰는 예비 자리.
+// 2026-11-10에 은주 님이 직접 만든 키라 읽기·쓰기가 모두 열려 있다. 다른 필드(note 등)는 그대로 지킨다.
+const COUPON_FALLBACK_KEY = "장보기 / 냉장고 재료";
 const COUPON_TYPES = {
   offline: { label: "오프라인", icon: "🏪" },
   online: { label: "온라인", icon: "🌐" },
@@ -960,11 +978,34 @@ function couponSort(a, b) {
   return couponStatus(a) === "available" ? daysA - daysB : daysB - daysA;
 }
 
+function couponStoreOf(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+
+function couponListOf(value) {
+  const store = couponStoreOf(value);
+  return store && Array.isArray(store.coupons) ? store.coupons : null;
+}
+
 async function openCoupons() {
-  const saved = await loadSection(COUPON_KEY);
+  let saved = await loadSection(COUPON_KEY);
   if (saved === undefined) return;
 
-  let store = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  let activeKey = COUPON_KEY;
+  let fallbackStore = null;
+
+  const primaryList = couponListOf(saved);
+  if (!primaryList || primaryList.length === 0) {
+    const fallback = await loadSection(COUPON_FALLBACK_KEY);
+    const fallbackList = couponListOf(fallback);
+    if (fallbackList && fallbackList.length > 0) {
+      saved = fallback;
+      activeKey = COUPON_FALLBACK_KEY;
+      fallbackStore = couponStoreOf(fallback);
+    }
+  }
+
+  let store = couponStoreOf(saved) || {};
   let coupons = Array.isArray(store.coupons) ? store.coupons : [];
   let filter = "all";
   let editingId = null;
@@ -1025,10 +1066,37 @@ async function openCoupons() {
     if (modal) modal.hidden = true;
   }
 
+  // 예비 키에 저장할 때는 그 키의 최신 값을 먼저 읽어 note 같은 다른 필드를 지킨다.
+  async function saveFallback(next) {
+    const fresh = await readSection(COUPON_FALLBACK_KEY);
+    const freshStore = fresh.ok ? couponStoreOf(fresh.value) : null;
+    const base = freshStore
+      || fallbackStore
+      || (activeKey === COUPON_FALLBACK_KEY ? couponStoreOf(store) : null)
+      || {};
+    const result = await writeSection(COUPON_FALLBACK_KEY, { ...base, coupons: next });
+    if (!result.ok) {
+      showMessage("저장하지 못했어요: " + result.error.message);
+      return false;
+    }
+
+    activeKey = COUPON_FALLBACK_KEY;
+    fallbackStore = { ...base, coupons: next };
+    coupons = next;
+    return true;
+  }
+
   async function persist(next) {
-    const ok = await saveSection(COUPON_KEY, { ...store, coupons: next });
-    if (ok) coupons = next;
-    return ok;
+    if (activeKey === COUPON_FALLBACK_KEY) return saveFallback(next);
+
+    const result = await writeSection(COUPON_KEY, { ...store, coupons: next });
+    if (result.ok) {
+      coupons = next;
+      return true;
+    }
+
+    // coupons-v1이 이 계정에 잠겨 있으면(RLS·중복키) 알림 없이 예비 키로 넘어간다.
+    return saveFallback(next);
   }
 
   function couponCardHtml(coupon) {

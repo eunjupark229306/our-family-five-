@@ -4,6 +4,8 @@ var define_import_meta_env_default = { DEV: true, VITE_SUPABASE_URL: "https://st
 // tests/supabase-stub.js
 var store = globalThis.__familyRows || (globalThis.__familyRows = /* @__PURE__ */ new Map());
 var rows = store;
+var hidden = globalThis.__familyHiddenKeys || (globalThis.__familyHiddenKeys = /* @__PURE__ */ new Set());
+var blocked = globalThis.__familyBlockedKeys || (globalThis.__familyBlockedKeys = /* @__PURE__ */ new Set());
 function createClient() {
   return {
     auth: {
@@ -26,6 +28,7 @@ function createClient() {
             maybeSingle: async () => {
               const key = filters.key;
               if (key === void 0) return { data: null, error: null };
+              if (hidden.has(key)) return { data: null, error: null };
               return {
                 data: rows.has(key) ? { value: JSON.parse(JSON.stringify(rows.get(key))) } : null,
                 error: null
@@ -41,6 +44,14 @@ function createClient() {
           return chain;
         },
         async upsert(record) {
+          if (record && record.key && blocked.has(record.key)) {
+            return {
+              error: {
+                code: "23505",
+                message: 'duplicate key value violates unique constraint "family_data_pkey"'
+              }
+            };
+          }
           if (record && record.key) {
             rows.set(record.key, JSON.parse(JSON.stringify(record.value)));
           }
@@ -181,10 +192,9 @@ function renderLogin() {
     if (error) showMessage("\uB85C\uADF8\uC778 \uC624\uB958: " + error.message);
   });
 }
-async function saveSection(key, value) {
+async function writeSection(key, value) {
   if (!supabase || !currentUser || !currentFamilyId) {
-    showMessage("\uAC00\uC871 \uACF5\uAC04 \uB85C\uADF8\uC778\uC774 \uD544\uC694\uD574.");
-    return false;
+    return { ok: false, error: { message: "\uAC00\uC871 \uACF5\uAC04 \uB85C\uADF8\uC778\uC774 \uD544\uC694\uD574." } };
   }
   const { error } = await supabase.from("family_data").upsert({
     user_id: currentUser.id,
@@ -193,20 +203,31 @@ async function saveSection(key, value) {
     value,
     updated_at: (/* @__PURE__ */ new Date()).toISOString()
   }, { onConflict: "family_id,key" });
-  if (error) {
-    showMessage("\uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
+  return error ? { ok: false, error } : { ok: true, error: null };
+}
+async function saveSection(key, value) {
+  const result = await writeSection(key, value);
+  if (!result.ok) {
+    showMessage("\uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + result.error.message);
     return false;
   }
   return true;
 }
+async function readSection(key) {
+  if (!supabase || !currentUser || !currentFamilyId) {
+    return { ok: false, error: { message: "\uAC00\uC871 \uACF5\uAC04 \uB85C\uADF8\uC778\uC774 \uD544\uC694\uD574." } };
+  }
+  const { data, error } = await supabase.from("family_data").select("value").eq("family_id", currentFamilyId).eq("key", key).maybeSingle();
+  return error ? { ok: false, error } : { ok: true, value: data?.value ?? null };
+}
 async function loadSection(key) {
   if (!supabase || !currentUser || !currentFamilyId) return void 0;
-  const { data, error } = await supabase.from("family_data").select("value").eq("family_id", currentFamilyId).eq("key", key).maybeSingle();
-  if (error) {
-    showMessage("\uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
+  const result = await readSection(key);
+  if (!result.ok) {
+    showMessage("\uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + result.error.message);
     return void 0;
   }
-  return data?.value ?? null;
+  return result.value;
 }
 async function loadFamilySettings() {
   const saved = await loadSection("\uC544\uC774\uB4E4 \uD504\uB85C\uD544 \uC124\uC815");
@@ -820,6 +841,7 @@ async function start() {
   });
 }
 var COUPON_KEY = "coupons-v1";
+var COUPON_FALLBACK_KEY = "\uC7A5\uBCF4\uAE30 / \uB0C9\uC7A5\uACE0 \uC7AC\uB8CC";
 var COUPON_TYPES = {
   offline: { label: "\uC624\uD504\uB77C\uC778", icon: "\u{1F3EA}" },
   online: { label: "\uC628\uB77C\uC778", icon: "\u{1F310}" },
@@ -877,10 +899,29 @@ function couponSort(a, b) {
   if (daysB === null) return -1;
   return couponStatus(a) === "available" ? daysA - daysB : daysB - daysA;
 }
+function couponStoreOf(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function couponListOf(value) {
+  const store2 = couponStoreOf(value);
+  return store2 && Array.isArray(store2.coupons) ? store2.coupons : null;
+}
 async function openCoupons() {
-  const saved = await loadSection(COUPON_KEY);
+  let saved = await loadSection(COUPON_KEY);
   if (saved === void 0) return;
-  let store2 = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  let activeKey = COUPON_KEY;
+  let fallbackStore = null;
+  const primaryList = couponListOf(saved);
+  if (!primaryList || primaryList.length === 0) {
+    const fallback = await loadSection(COUPON_FALLBACK_KEY);
+    const fallbackList = couponListOf(fallback);
+    if (fallbackList && fallbackList.length > 0) {
+      saved = fallback;
+      activeKey = COUPON_FALLBACK_KEY;
+      fallbackStore = couponStoreOf(fallback);
+    }
+  }
+  let store2 = couponStoreOf(saved) || {};
   let coupons = Array.isArray(store2.coupons) ? store2.coupons : [];
   let filter = "all";
   let editingId = null;
@@ -935,10 +976,28 @@ async function openCoupons() {
     const modal = document.querySelector("#couponModal");
     if (modal) modal.hidden = true;
   }
+  async function saveFallback(next) {
+    const fresh = await readSection(COUPON_FALLBACK_KEY);
+    const freshStore = fresh.ok ? couponStoreOf(fresh.value) : null;
+    const base = freshStore || fallbackStore || (activeKey === COUPON_FALLBACK_KEY ? couponStoreOf(store2) : null) || {};
+    const result = await writeSection(COUPON_FALLBACK_KEY, { ...base, coupons: next });
+    if (!result.ok) {
+      showMessage("\uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + result.error.message);
+      return false;
+    }
+    activeKey = COUPON_FALLBACK_KEY;
+    fallbackStore = { ...base, coupons: next };
+    coupons = next;
+    return true;
+  }
   async function persist(next) {
-    const ok = await saveSection(COUPON_KEY, { ...store2, coupons: next });
-    if (ok) coupons = next;
-    return ok;
+    if (activeKey === COUPON_FALLBACK_KEY) return saveFallback(next);
+    const result = await writeSection(COUPON_KEY, { ...store2, coupons: next });
+    if (result.ok) {
+      coupons = next;
+      return true;
+    }
+    return saveFallback(next);
   }
   function couponCardHtml(coupon) {
     const status = couponStatus(coupon);

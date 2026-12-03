@@ -3,6 +3,12 @@
 const store = globalThis.__familyRows || (globalThis.__familyRows = new Map());
 export const rows = store;
 
+// RLS처럼 이 계정엔 안 보이는 키 / 저장이 막히는 키를 흉내 낸다.
+const hidden = globalThis.__familyHiddenKeys || (globalThis.__familyHiddenKeys = new Set());
+const blocked = globalThis.__familyBlockedKeys || (globalThis.__familyBlockedKeys = new Set());
+export const hiddenKeys = hidden;
+export const blockedKeys = blocked;
+
 export function createClient() {
   return {
     auth: {
@@ -24,6 +30,7 @@ export function createClient() {
             maybeSingle: async () => {
               const key = filters.key;
               if (key === undefined) return { data: null, error: null };
+              if (hidden.has(key)) return { data: null, error: null };
               return {
                 data: rows.has(key) ? { value: JSON.parse(JSON.stringify(rows.get(key))) } : null,
                 error: null
@@ -39,6 +46,14 @@ export function createClient() {
           return chain;
         },
         async upsert(record) {
+          if (record && record.key && blocked.has(record.key)) {
+            return {
+              error: {
+                code: "23505",
+                message: 'duplicate key value violates unique constraint "family_data_pkey"'
+              }
+            };
+          }
           if (record && record.key) {
             rows.set(record.key, JSON.parse(JSON.stringify(record.value)));
           }
