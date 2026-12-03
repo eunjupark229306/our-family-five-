@@ -1061,12 +1061,12 @@ async function openCoupons() {
         <h3 class="coupon-title">${esc(coupon.title || "쿠폰")}</h3>
 
         ${coupon.benefit || coupon.benefitCap
-          ? `<p class="coupon-benefit">${esc(coupon.benefit || "할인")}${coupon.benefitCap ? `<small>${coupon.benefit ? "· " : ""}${esc(coupon.benefitCap)}</small>` : ""}</p>`
+          ? `<p class="coupon-benefit">${esc(coupon.benefit || "할인")}${coupon.benefitCap ? `<small>${coupon.benefit ? " · " : ""}${esc(coupon.benefitCap)}</small>` : ""}</p>`
           : ""}
 
         <dl class="coupon-conds">
           ${conds.map(([label, text]) => `
-            <div><dt>${esc(label)}</dt><dd>${esc(text)}</dd></div>
+            <div${label === "사용 기간" || label === "행사 기간" ? ' class="wide"' : ""}><dt>${esc(label)}</dt><dd>${esc(text)}</dd></div>
           `).join("")}
         </dl>
 

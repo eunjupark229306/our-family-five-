@@ -1632,6 +1632,8 @@ form {
 }
 
 #couponFilters {
+  flex-wrap: wrap;
+  overflow: visible;
   margin: 12px 0 4px;
 }
 
@@ -1846,6 +1848,10 @@ form {
   flex: 0 0 auto;
   color: var(--ink-3);
   font-weight: 750;
+}
+
+.coupon-conds .wide {
+  grid-column: 1 / -1;
 }
 
 .coupon-conds dd {
