@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>정가네 쿠폰 탭 미리보기</title>
+<style>:root{--bg: #fbf6ef;--bg-glow: #ffe9d2;--card: #fffdf9;--card-2: #fff8ef;--line: #efe3d6;--line-soft: #f6ecdf;--ink: #3f322a;--ink-2: #7d6b5b;--ink-3: #a8988a;--brown: #8a5a2b;--brown-d: #6e4520;--brown-l: #f5e6d2;--coral: #e08a76;--coral-l: #fbe3dc;--amber: #d7a445;--green: #4f8a62;--radius: 20px;--radius-s: 14px;--shadow: 0 6px 20px rgba(160, 120, 80, .1);--shadow-s: 0 2px 8px rgba(160, 120, 80, .08);--tap: 46px;--pad: 14px}*,*:before,*:after{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,Apple SD Gothic Neo,Malgun Gothic,Noto Sans KR,sans-serif;font-size:15px;line-height:1.55;color:var(--ink);background:radial-gradient(900px 320px at 50% -120px,var(--bg-glow) 0%,rgba(255,255,255,0) 70%),var(--bg);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:hidden}h1,h2,h3,h4,p{margin:0}img{max-width:100%}button{font:inherit;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}button:active{transform:scale(.98)}.eyebrow{font-size:10.5px;font-weight:800;letter-spacing:.14em;color:#b58d82}.muted,.hint{color:var(--ink-3);font-size:13px}.shell{width:100%;max-width:560px;margin:0 auto;padding:12px var(--pad) 44px}.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 16px}.card+.card{margin-top:14px}.card .card{margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}.shell h1,.shell h2,.shell h3{color:var(--brown-d);letter-spacing:-.03em}.shell h1{font-size:23px;font-weight:800}.shell h2{font-size:18px;font-weight:800;margin:0 0 6px}.shell h3{font-size:15px;font-weight:800;margin:0 0 6px}.shell p{color:var(--ink-2);font-size:13px;line-height:1.6}.page-header{margin:0 2px 14px}.page-header h1{margin:6px 0 4px}.page-header p{margin:0;color:var(--ink-3)}.home-note{margin-top:20px;color:var(--ink-3);font-size:11.5px;text-align:center}.fam-header{position:sticky;top:0;z-index:40;margin:0 calc(-1 * var(--pad)) 12px;padding:10px var(--pad) 0;background:linear-gradient(180deg,#fbf6effc 74%,#fbf6ef00);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.fh-row{display:flex;align-items:center;gap:10px}.fh-logo{flex:0 0 auto;width:38px;height:38px;border-radius:13px;display:grid;place-items:center;font-size:19px;background:linear-gradient(140deg,#ffe9ce,#f8d6b6);border:1px solid #efd3b4;box-shadow:var(--shadow-s)}.fh-brand{min-width:0;display:flex;flex-direction:column;line-height:1.25}.fh-brand strong{font-size:16px;font-weight:850;letter-spacing:-.4px;color:#4a3a2c}.fh-brand small{font-size:10.5px;font-weight:650;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fh-logout{flex:0 0 auto;margin-left:auto;min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink-2);font-size:11px;font-weight:750;box-shadow:var(--shadow-s)}.fh-logout:hover{background:var(--card-2)}.qtabs{display:flex;gap:5px;margin:9px calc(-1 * var(--pad)) 0;padding:2px var(--pad) 9px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.qtabs::-webkit-scrollbar{display:none}.qtab{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:54px;min-height:48px;padding:5px 8px;border:1px solid transparent;border-radius:15px;background:transparent;color:var(--ink-2);font-size:10.5px;font-weight:800;letter-spacing:-.2px}.qtab .qtab-ic{font-size:16px;line-height:1.15}.qtab.on{background:linear-gradient(160deg,var(--brown),#a9743f);color:#fff6e7;box-shadow:0 6px 14px #8a5a2b42}.qtab:not(.on):hover{background:#ffffffbf}.primary,.primary-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:var(--tap);padding:12px 18px;border:0;border-radius:14px;background:linear-gradient(160deg,var(--brown),#a9743f);color:#fff9f0;font-size:14.5px;font-weight:800;box-shadow:0 6px 16px #8a5a2b38}.primary:hover,.primary-button:hover{filter:brightness(1.04)}.soft-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:9px 13px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--brown-d);font-size:12.5px;font-weight:750;box-shadow:var(--shadow-s)}.soft-button.on{background:linear-gradient(160deg,var(--brown),#a9743f);border-color:var(--brown);color:#fff6e7;box-shadow:0 4px 12px #8a5a2b38}.ghost{flex:0 0 auto;min-height:40px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink-2);font-size:11.5px;font-weight:700}.ghost:hover{background:var(--card-2)}.back-button{display:inline-flex;align-items:center;gap:5px;min-height:42px;margin:0 0 10px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:#fffdf9;color:var(--ink-2);font-size:12px;font-weight:750;box-shadow:var(--shadow-s)}.back-button:hover{background:var(--card-2)}.small-button{min-height:36px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink-2);font-size:11.5px;font-weight:750}.small-button.danger,.danger{color:#b95c45;border-color:#f0d3c9;background:#fdf3ef}label{display:block;color:#6b5a4a;font-size:12.5px;font-weight:750}label+label,label+input,input+label,label+select,label+textarea,label+button{margin-top:10px}input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:var(--tap);padding:11px 13px;border:1px solid #e8dbcb;border-radius:13px;background:#fff;color:var(--ink);font:inherit;font-size:14px;outline:none}label>input:not([type=checkbox]):not([type=radio]),label>select,label>textarea{display:block;margin-top:6px}input::placeholder,textarea::placeholder{color:#bcae9f}input:focus,select:focus,textarea:focus{border-color:#d9b98c;box-shadow:0 0 0 3px #f9eedc}textarea{min-height:92px;line-height:1.5;resize:vertical}input[type=checkbox]{flex:0 0 auto;width:20px;min-width:20px;height:20px;min-height:20px;margin:0;padding:0;accent-color:var(--brown)}form{margin:0}.card form+*{margin-top:12px}.login-shell{min-height:100vh;display:flex;align-items:center;justify-content:center;padding-top:24px;padding-bottom:32px}.login-card{width:100%;padding:30px 20px 26px;text-align:center}.login-badge{width:64px;height:64px;margin:0 auto 14px;border-radius:20px;display:grid;place-items:center;font-size:30px;background:linear-gradient(140deg,#ffe9ce,#f8d6b6);border:1px solid #efd3b4;box-shadow:var(--shadow-s)}.login-card .eyebrow{color:#b58d82}.login-card h1{margin:6px 0 10px;font-size:30px;font-weight:850;letter-spacing:-.06em}.login-card p{margin:0 0 20px;color:var(--ink-2);font-size:13.5px;line-height:1.65}.login-note{display:block;margin-top:12px;color:var(--ink-3);font-size:11px}.welcome{overflow:hidden;padding:0;border:1px solid #f2ddc6;border-radius:22px;background:linear-gradient(150deg,#fff6e9,#ffe7d3 55%,#fbdccf);box-shadow:var(--shadow)}.welcome-photo{display:block;width:100%;height:132px;object-fit:cover;object-position:center 32%}.welcome-body{padding:13px 16px 15px}.welcome h1{margin:3px 0;font-size:21px;font-weight:850;letter-spacing:-.5px}.welcome p{color:#8b6f58;font-size:12.5px}.home-title{display:flex;align-items:center;gap:7px;margin:18px 2px 0;color:var(--ink-2);font-size:12.5px;font-weight:850;letter-spacing:-.2px}.home-title .dot{width:6px;height:6px;border-radius:50%;background:var(--amber)}.menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.menu-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:108px;padding:14px 13px 12px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:inherit;text-align:left;box-shadow:var(--shadow-s)}.menu-card:active{transform:scale(.975)}.menu-icon{font-size:23px;line-height:1.1}.menu-card strong{font-size:14px;font-weight:800;color:#4a3a2c;letter-spacing:-.3px}.menu-card small{padding-right:14px;color:var(--ink-3);font-size:11px;line-height:1.45}.menu-arrow{position:absolute;right:12px;bottom:11px;color:#cbb8a3;font-size:14px}.menu-card-1{background:linear-gradient(150deg,#fff8ee,#fdf0e0)}.menu-card-2{background:linear-gradient(150deg,#f4f9ef,#e9f2e0)}.menu-card-3{background:linear-gradient(150deg,#eef7f4,#e2f0ea)}.menu-card-4{background:linear-gradient(150deg,#fff6ef,#fde9e2)}.menu-card-5{background:linear-gradient(150deg,#fdf7e6,#f7ecd2)}.menu-card-6{background:linear-gradient(150deg,#f3f5fa,#e8ecf5)}.menu-card-7{background:linear-gradient(150deg,#f8f3ec,#efe5d8)}.home-memo{margin-top:16px}.memo-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.memo-title h2{margin:2px 0 0}.memo-count{flex:0 0 auto;padding:3px 9px;border:1px solid #ecd9c2;border-radius:999px;background:#f6ecdf;color:#8a6a4a;font-size:10.5px;font-weight:850;white-space:nowrap}.shell .memo-hint{margin-top:4px;color:var(--ink-3);font-size:11.5px;line-height:1.5}.memo-input{width:100%;min-height:84px;margin-top:10px;padding:10px 11px;border:1.2px solid #ebdcc6;border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;font-size:13px;line-height:1.6;outline:0;resize:vertical;-webkit-appearance:none}.memo-input:focus{border-color:#d9b98c;box-shadow:0 0 0 3px #f9eedc}.memo-bar{display:flex;gap:6px;margin-top:7px}.memo-save{flex:1;width:auto;min-height:44px}.memo-refresh{flex:0 0 auto;min-width:48px;min-height:44px;padding:0 12px;font-size:15px}.memo-status{min-height:16px;margin-top:4px;color:var(--green);font-size:11px;font-weight:700;text-align:right}.memo-list{margin-top:4px}.memo-item{margin-top:8px;padding:11px 12px 9px;border:1px solid #efe1c8;border-radius:15px;background:linear-gradient(160deg,#fffdf6,#fffaea);box-shadow:0 1px 5px #a078500d}.shell .memo-body{max-height:300px;overflow:auto;color:#4a3a2c;font-size:12.8px;line-height:1.65;white-space:pre-wrap;word-break:break-word}.memo-body a{color:#3f6ea8;text-decoration:underline;text-underline-offset:2px;word-break:break-all}.memo-foot{display:flex;align-items:center;gap:5px;margin-top:8px;padding-top:7px;border-top:1px dashed #f0e2ce}.memo-time{margin-right:auto;color:#b4a593;font-size:9.6px;font-weight:700}.memo-btn{min-height:34px;padding:0 10px;border-radius:10px;font-family:inherit;font-size:10.5px;font-weight:850;letter-spacing:-.2px;white-space:nowrap}.memo-btn.copy{border:1px solid #dce6f5;background:#eef3fb;color:#4e6c99}.memo-btn.copy.done{border-color:#cde9d8;background:#e8f5ee;color:#2f7d57}.memo-btn.del{border:1px solid #f0dcc2;background:#fdf3e7;color:#a9713f}.memo-empty{margin-top:8px;padding:20px 8px;border:1px dashed #e8decf;border-radius:13px;background:#fbfaf7;color:#b4a593;font-size:11px;line-height:1.7;text-align:center}.settings-list{display:grid;gap:9px;margin:10px 0 14px}.setting-item{display:grid;gap:9px;padding:13px;border:1px solid var(--line-soft);border-radius:15px;background:var(--card-2)}.setting-item h3{margin:0;font-size:14px;color:var(--brown-d)}.growth-record{margin-top:9px;padding:13px;border:1px solid var(--line-soft);border-radius:14px;background:var(--card-2)}.growth-record strong{color:var(--brown-d);font-size:13.5px}.growth-record p{margin:5px 0 0;font-size:12.5px}.growth-record label{display:flex;align-items:center;gap:10px}.tab-menu{display:flex;gap:6px;margin:12px 0 10px;padding-bottom:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tab-menu::-webkit-scrollbar{display:none}.tab-menu .soft-button{flex:0 0 auto}.event-record{margin-top:9px;padding:13px;border:1px solid var(--line-soft);border-radius:14px;background:var(--card-2)}.event-record strong{display:block;margin-bottom:6px;color:var(--brown-d);font-size:13.5px}.event-record p{margin:4px 0;font-size:12.5px}.event-record .ghost{margin-top:7px}#shoppingList label{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink)}#shoppingList .growth-record,#fridgeList .growth-record{display:flex;align-items:center;justify-content:space-between;gap:8px}#shoppingList .growth-record label,#fridgeList .growth-record strong{flex:1;min-width:0}.growth-photo{display:block;width:100%;max-width:320px;margin:4px auto 16px;border-radius:20px;box-shadow:var(--shadow)}#growthChildren .menu-card{justify-content:center;gap:6px;min-height:96px}#growthChildren .menu-card strong{font-size:15px}.growth-empty{padding:20px 14px;border-radius:16px;background:var(--card-2);color:var(--ink-3);text-align:center}.growth-empty p{margin:4px 0;font-size:12.5px}#growthForm{display:grid;gap:6px;margin-top:8px}#growthForm button{margin-top:8px}.meal-institution-card{margin:14px 0 0;padding:15px;border:1px solid var(--line-soft);border-radius:18px;background:var(--card-2)}.meal-institution-card h3{margin:0 0 3px;font-size:16px}.meal-institution-card>p{margin:0 0 11px;color:var(--ink-3);font-size:11.5px}.meal-image-area{overflow:hidden;border-radius:14px;background:#f8f1e6}.meal-preview{display:block;width:100%;height:auto;border-radius:14px}.empty-preview{display:flex;min-height:130px;align-items:center;justify-content:center;padding:14px;color:var(--ink-3);font-size:12.5px;text-align:center}.meal-upload-label,.meal-note-label{display:block;margin-top:12px;color:#6b5a4a;font-size:12.5px;font-weight:750}.meal-photo-input{display:block;margin-top:6px;min-height:0;padding:10px;border:1px dashed #d8c2a4;border-radius:13px;background:#fffaf3;font-size:11.5px}.meal-note-label textarea{min-height:70px}.meal-institution-card [data-save-meal]{margin-top:12px}.meal-institution-card .soft-button{margin-top:8px;width:100%}.meal-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 12px}.meal-calendar-head strong{font-size:14px;font-weight:800;color:var(--brown-d);white-space:nowrap}.meal-calendar-head .soft-button{flex:0 0 auto;padding:8px 10px;font-size:11.5px}.meal-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:5px;color:var(--ink-3);font-size:10.5px;text-align:center}.meal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.meal-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:44px;padding:4px 0;border:1px solid var(--line-soft);border-radius:11px;background:#fff;color:var(--ink-2);font-size:12px;font-weight:750}.meal-day.on{border-color:#d9b98c;background:linear-gradient(160deg,#fff3e2,#f9e2c6);color:var(--brown-d);box-shadow:0 0 0 2px #f9eedc}.meal-day-mark{color:#c08a4e;font-size:8px;line-height:1}.meal-detail{margin-top:16px;padding-top:14px;border-top:1px solid var(--line-soft)}.meal-detail label{margin-top:10px}.meal-detail textarea{min-height:60px}.meal-detail .primary-button{margin-top:14px}.house-task-card{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;padding:12px 13px;border:1px solid var(--line-soft);border-radius:14px;background:var(--card-2)}.house-task-card label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;color:var(--ink);font-size:13.5px}.house-task-card button{flex:0 0 auto}#houseProgress{margin:6px 0 4px;padding:10px 13px;border-radius:12px;background:var(--brown-l);color:#7d5a34;font-size:12.5px;font-weight:750}#houseForm{display:grid;gap:9px;margin-top:10px}#houseForm button{width:100%}.shell .card h1{font-size:22px;font-weight:850;letter-spacing:-.5px;overflow-wrap:anywhere}.card button[data-budget-month]{min-width:0;padding:12px 5px!important}.card button[data-budget-month]>div{font-size:11px!important;line-height:1.35;overflow-wrap:anywhere}.shell .card>h2:first-child{margin-top:0}.page-section{display:block}.section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:2px 2px 12px}.section-heading h2{margin:0 0 2px;font-size:19px}.section-heading p{color:var(--ink-3);font-size:12px}.summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}.summary-card{min-width:0;padding:12px 11px;border:1px solid var(--line);border-radius:15px;background:var(--card);box-shadow:var(--shadow-s)}.summary-card span{display:block;margin-bottom:4px;color:var(--ink-3);font-size:10.5px;font-weight:750;line-height:1.35}.summary-card strong{display:block;color:var(--brown-d);font-size:15px;font-weight:850;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-list{display:grid;gap:10px;margin:0 0 18px}.card-membership-item{overflow:hidden;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow-s)}.benefit-card-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;list-style:none;cursor:pointer;background:linear-gradient(150deg,#fffdf9,#fff6ea)}.benefit-card-summary::-webkit-details-marker{display:none}.benefit-card-summary>span:first-child{min-width:0}.benefit-card-summary strong{display:block;color:var(--brown-d);font-size:14.5px;font-weight:800}.benefit-card-summary small{display:block;margin-top:2px;color:var(--ink-3);font-size:11.5px}.benefit-card-summary>span:last-child{flex:0 0 auto;padding:3px 9px;border-radius:999px;background:var(--brown-l);color:#7d5a34;font-size:10.5px;font-weight:800}.card-membership-content{display:grid;gap:12px;padding:14px}.form-grid,.benefit-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.form-grid label,.benefit-form-grid label{min-width:0}.tier-add-box,.tier-cap-list{display:grid;gap:9px;padding:12px;border:1px solid var(--line-soft);border-radius:14px;background:var(--card-2)}.tier-add-box>strong,.tier-cap-list>strong{color:var(--brown-d);font-size:12.5px}.tier-add-box small{color:var(--ink-3);font-size:11px}.tier-add-row{display:flex;gap:8px}.tier-add-row input{flex:1;min-width:0}.tier-add-row button{flex:0 0 auto;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--brown-d);font-size:12px;font-weight:750}.page-section h4{margin:2px 0 0;color:var(--brown-d);font-size:13px;font-weight:800}.page-section button{min-height:40px;padding:8px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--brown-d);font-size:12px;font-weight:750}.page-section button:hover{background:var(--card-2)}.page-section [data-add-benefit],.page-section [data-add-card]{background:linear-gradient(160deg,var(--brown),#a9743f);border:0;color:#fff7ea;font-weight:800;box-shadow:0 4px 12px #8a5a2b33}.page-section [data-add-benefit]{width:100%;min-height:42px}.page-section [data-delete-card]{color:#b95c45;border-color:#f0d3c9;background:#fdf3ef}.benefit-entry-row{display:block;padding:0;margin-bottom:8px;overflow:hidden;border:1px solid var(--line-soft);border-radius:14px;background:#fff}.benefit-accordion-summary{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:11px 12px;list-style:none;cursor:pointer}.benefit-accordion-summary::-webkit-details-marker{display:none}.benefit-accordion-title{display:grid;gap:2px;min-width:0}.benefit-accordion-title strong{color:var(--brown-d);font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.benefit-accordion-title small{color:var(--ink-3);font-size:10.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.benefit-accordion-remaining{flex:0 0 auto;padding:3px 8px;border-radius:999px;background:var(--brown-l);color:#7d5a34;font-size:10.5px;font-weight:800;white-space:nowrap}.benefit-accordion-content{display:grid;gap:10px;padding:12px;border-top:1px solid var(--line-soft);background:#fffdf9}.benefit-entry-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.benefit-entry-heading strong{color:var(--brown-d);font-size:12.5px}.benefit-summary{display:flex;flex-wrap:wrap;gap:5px}.benefit-summary span{padding:4px 8px;border-radius:999px;background:var(--card-2);border:1px solid var(--line-soft);color:var(--ink-2);font-size:10.5px;font-weight:700}.membership-section{padding:15px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow-s)}.membership-section h3{margin:0 0 4px;font-size:16px}#membership-form{display:grid;gap:9px;margin:10px 0 14px}#membership-form button{width:100%;min-height:42px;border:0;border-radius:12px;background:linear-gradient(160deg,var(--brown),#a9743f);color:#fff7ea;font-size:13px;font-weight:800}.membership-list{display:grid;gap:7px}.membership-item{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--card-2);font-size:12.5px}.membership-item strong{flex:1;min-width:0;color:var(--brown-d);font-size:13px}.membership-item span{flex:0 0 auto;color:var(--ink-2);font-size:12px}#deal-unit-preview{font-size:13px;font-weight:800;color:var(--brown-d)}#deal-search{margin-bottom:12px}.coupon-board-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.coupon-board-head h2{margin:0 0 2px}.coupon-board-head p{margin:0;color:var(--ink-3);font-size:11.5px}.coupon-board-head p b{color:var(--brown-d);font-size:12.5px}.coupon-add{flex:0 0 auto;width:auto;min-height:40px;padding:9px 14px;border-radius:12px;font-size:12.5px}#couponFilters{margin:12px 0 4px}#couponFilters .soft-button{min-height:38px;padding:7px 12px;font-size:12px}#couponFilters .soft-button small{margin-left:2px;font-weight:850;opacity:.72}.coupon-group{margin-top:15px}.coupon-group-title{display:flex;align-items:center;gap:6px;margin:0 0 8px;color:var(--brown-d);font-size:12.5px;font-weight:850}.coupon-group-title span{padding:2px 8px;border-radius:999px;background:var(--brown-l);color:#7d5a34;font-size:10.5px;font-weight:850}.coupon-group.closed .coupon-list{opacity:.82}.coupon-card{position:relative;display:grid;gap:8px;padding:14px 15px 13px 18px;overflow:hidden;border:1px solid var(--line);border-radius:17px;background:linear-gradient(160deg,#fffdf9,#fff7ec 78%,#fdf1e0);box-shadow:var(--shadow-s)}.coupon-card+.coupon-card{margin-top:9px}.coupon-card:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,#e6b578,#c98f4d)}.coupon-card.is-done{background:#fcfaf6}.coupon-card.is-done:before{background:#d9cec2}.coupon-card.is-urgent{border-color:#f0cdbc}.coupon-head{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.coupon-brand{max-width:55%;padding:3px 9px;overflow:hidden;border-radius:999px;background:linear-gradient(150deg,var(--brown),#a9743f);color:#fff7ea;font-size:10.5px;font-weight:850;letter-spacing:-.2px;text-overflow:ellipsis;white-space:nowrap}.coupon-chip{padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink-2);font-size:10px;font-weight:800;white-space:nowrap}.coupon-chip.offline{border-color:#f0ddc2;background:#fdf1de;color:#8a5a2b}.coupon-chip.online{border-color:#dce6f5;background:#eef3fb;color:#4e6c99}.coupon-chip.event{border-color:#f3dfc0;background:#fdf3e2;color:#a1712c}.coupon-dday{margin-left:auto;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:850;white-space:nowrap}.coupon-dday.calm{background:#f1ece4;color:#7d6b5b}.coupon-dday.soon{background:#fdf0d8;color:#a3742a}.coupon-dday.urgent{background:var(--coral-l);color:#bf5b45}.coupon-dday.done,.coupon-dday.none{background:#efe9e2;color:#9c8d7e}.coupon-title{margin:0;color:var(--brown-d);font-size:14.5px;font-weight:850;letter-spacing:-.02em;line-height:1.4}.coupon-card.is-done .coupon-title{color:var(--ink-2)}.coupon-benefit{margin:0;color:#b4573c;font-size:15px;font-weight:850;letter-spacing:-.02em}.coupon-benefit small{margin-left:4px;color:var(--ink-2);font-size:11.5px;font-weight:800}.coupon-card.is-done .coupon-benefit{color:var(--ink-3)}.coupon-conds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;margin:0;padding:9px 0 0;border-top:1px dashed #ecdfcb}.coupon-conds>div{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:11.5px}.coupon-conds dt{flex:0 0 auto;color:var(--ink-3);font-weight:750}.coupon-conds dd{min-width:0;margin:0;color:var(--ink);font-weight:800;overflow-wrap:anywhere}.coupon-note{margin:0;padding:8px 10px;border:1px solid var(--line-soft);border-radius:11px;background:var(--card-2);color:var(--ink-2);font-size:11.5px;line-height:1.55}.coupon-note b{margin-right:3px;color:#7a6a5a;font-size:10.5px;font-weight:850}.coupon-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.coupon-check{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink-2);font-size:11.5px;font-weight:800;cursor:pointer}.coupon-check input[type=checkbox]{width:18px;min-width:18px;height:18px;min-height:18px}.coupon-actions .small-button{min-height:34px;padding:5px 11px;font-size:11px}.coupon-actions .push{margin-left:auto}.coupon-empty{margin-top:12px;padding:24px 12px;border:1px dashed #e8decf;border-radius:15px;background:#fbfaf7;color:#b4a593;font-size:12px;line-height:1.75;text-align:center}.coupon-empty b{color:var(--brown-d)}.coupon-modal[hidden]{display:none}.coupon-modal{position:fixed;top:0;right:0;bottom:0;left:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;padding:14px}.coupon-modal-backdrop{position:absolute;top:0;right:0;bottom:0;left:0;background:#3f322a6b;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}.coupon-sheet{position:relative;width:100%;max-width:520px;max-height:88vh;padding:16px 16px 20px;overflow-y:auto;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 20px 50px #5a3c2347}.coupon-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.coupon-sheet-head h2{margin:0;font-size:17px}.coupon-close{width:36px;height:36px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink-2);font-size:14px;font-weight:850}#couponForm{display:grid;gap:9px}#couponForm label{margin:0}.coupon-form-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:4px}.coupon-form-actions .soft-button,.coupon-form-actions .primary{width:100%;min-height:46px}@media(max-width:420px){:root{--pad: 12px}.coupon-conds{grid-template-columns:1fr}.coupon-add{padding:9px 12px}.shell{padding-bottom:40px}.card{padding:16px 14px;border-radius:18px}.qtab{min-width:52px;padding:5px 7px}}@media(max-width:360px){.menu-grid{gap:8px}.menu-card{min-height:102px;padding:12px 11px 11px}.menu-card strong{font-size:13px}.menu-card small{font-size:10.5px}.form-grid,.benefit-form-grid,.summary-grid{grid-template-columns:1fr}}@media(min-width:480px){.summary-grid{gap:10px}.summary-card strong{font-size:16px}.summary-card span{font-size:11.5px}}
+</style>
+<style>
+  body { background: #e8e0d5; display: flex; justify-content: center; padding: 16px 0 24px; }
+  .phone { width: 390px; overflow: hidden; border-radius: 30px; background: var(--bg);
+    box-shadow: 0 18px 50px rgba(90, 60, 35, 0.28); }
+  .phone .shell { max-width: none; padding: 12px 14px 30px; }
+  .phone .fam-header { position: static; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+      <main class="shell" data-page="coupons">
+        
+    <header class="fam-header">
+      <div class="fh-row">
+        <div class="fh-logo" aria-hidden="true">🏡</div>
+        <div class="fh-brand">
+          <strong>정가네</strong>
+          <small>내가 가진 할인쿠폰</small>
+        </div>
+        <button type="button" class="fh-logout" data-logout="">로그아웃</button>
+      </div>
+      <nav class="qtabs" aria-label="빠른 이동">
+        
+          <button type="button" class="qtab" data-nav="">
+            <span class="qtab-ic" aria-hidden="true">🏠</span>
+            <span class="qtab-label">홈</span>
+          </button>
+        
+          <button type="button" class="qtab" data-nav="식단 &amp; 급식표">
+            <span class="qtab-ic" aria-hidden="true">🍚</span>
+            <span class="qtab-label">식단</span>
+          </button>
+        
+          <button type="button" class="qtab" data-nav="장보기 / 냉장고 재료">
+            <span class="qtab-ic" aria-hidden="true">🛒</span>
+            <span class="qtab-label">장보기</span>
+          </button>
+        
+          <button type="button" class="qtab on" data-nav="쿠폰 목록" aria-current="page">
+            <span class="qtab-ic" aria-hidden="true">🎫</span>
+            <span class="qtab-label">쿠폰</span>
+          </button>
+        
+          <button type="button" class="qtab" data-nav="핫딜정리">
+            <span class="qtab-ic" aria-hidden="true">🔥</span>
+            <span class="qtab-label">핫딜</span>
+          </button>
+        
+          <button type="button" class="qtab" data-nav="카드/멤버십">
+            <span class="qtab-ic" aria-hidden="true">💳</span>
+            <span class="qtab-label">카드</span>
+          </button>
+        
+          <button type="button" class="qtab" data-nav="가계부">
+            <span class="qtab-ic" aria-hidden="true">💰</span>
+            <span class="qtab-label">가계부</span>
+          </button>
+        
+          <button type="button" class="qtab" data-nav="집안 관리">
+            <span class="qtab-ic" aria-hidden="true">🏡</span>
+            <span class="qtab-label">집안</span>
+          </button>
+        
+      </nav>
+    </header>
+        <button class="back-button" id="couponBack">← 홈으로</button>
+
+        <header class="page-header">
+          <div class="eyebrow">MY COUPONS</div>
+          <h1>🎫 쿠폰 목록</h1>
+          <p>받아 둔 할인쿠폰을 오프라인·온라인·행사로 나눠서 봐요.</p>
+        </header>
+
+        <section class="card coupon-board">
+          <div class="coupon-board-head">
+            <div>
+              <h2>내가 가진 쿠폰</h2>
+              <p>사용 가능 <b>2개</b> · 전체 2개</p>
+            </div>
+            <button type="button" class="primary coupon-add" id="couponAdd">+ 쿠폰 추가</button>
+          </div>
+
+          <div class="tab-menu" id="couponFilters" aria-label="쿠폰 구분">
+            
+      <button type="button" class="soft-button on" data-coupon-filter="all">
+        전체 <small>2</small>
+      </button>
+            
+      <button type="button" class="soft-button" data-coupon-filter="offline">
+        🏪 오프라인 <small>1</small>
+      </button>
+            
+      <button type="button" class="soft-button" data-coupon-filter="online">
+        🌐 온라인 <small>0</small>
+      </button>
+            
+      <button type="button" class="soft-button" data-coupon-filter="event">
+        🎉 행사 <small>1</small>
+      </button>
+          </div>
+
+          
+            <section class="coupon-group">
+              <h3 class="coupon-group-title">사용 가능 <span>2</span></h3>
+              <div class="coupon-list">
+      <article class="coupon-card is-urgent" data-coupon-id="cpn-20261203-hansot">
+        <div class="coupon-head">
+          <span class="coupon-brand">한솥도시락</span>
+          <span class="coupon-chip event">🎉 행사</span>
+          <span class="coupon-dday urgent">D-2</span>
+        </div>
+
+        <h3 class="coupon-title">단 3일! 한솥도시락 50% 할인</h3>
+
+        <p class="coupon-benefit">50% 즉시 할인<small>· 최대 3,000원</small></p>
+
+        <dl class="coupon-conds">
+          
+            <div><dt>최소 결제</dt><dd>5,000원</dd></div>
+          
+            <div><dt>행사 기간</dt><dd>2026.12.03 ~ 2026.12.05</dd></div>
+          
+            <div><dt>사용 횟수</dt><dd>1인 1회</dd></div>
+          
+        </dl>
+
+        <p class="coupon-note"><b>결제 조건</b> 당근머니/포인트로 5,000원 이상 현장결제 시 50% 즉시 할인 (예: 메가치킨마요 3,600원, 스팸 김치볶음밥 2,600원, 돈까스도련님 고기고기 4,300원)</p>
+        
+
+        <div class="coupon-actions">
+          <label class="coupon-check">
+            <input type="checkbox" data-coupon-used="cpn-20261203-hansot">
+            <span>참여 완료</span>
+          </label>
+          <button type="button" class="small-button push" data-coupon-edit="cpn-20261203-hansot">수정</button>
+          <button type="button" class="small-button danger" data-coupon-del="cpn-20261203-hansot">삭제</button>
+        </div>
+      </article>
+      <article class="coupon-card" data-coupon-id="cpn-20261203-gs25">
+        <div class="coupon-head">
+          <span class="coupon-brand">GS25</span>
+          <span class="coupon-chip offline">🏪 오프라인</span>
+          <span class="coupon-dday calm">D-17</span>
+        </div>
+
+        <h3 class="coupon-title">GS ALL 멤버십 연결하면 GS25 50% 할인</h3>
+
+        <p class="coupon-benefit">50% 할인<small>· 최대 3,000원</small></p>
+
+        <dl class="coupon-conds">
+          
+            <div><dt>최소 결제</dt><dd>5,000원</dd></div>
+          
+            <div><dt>사용 기간</dt><dd>~ 2026.12.20</dd></div>
+          
+            <div><dt>사용 횟수</dt><dd>1번</dd></div>
+          
+        </dl>
+
+        <p class="coupon-note"><b>결제 조건</b> 토스 앱에서 GS ALL 멤버십 연동 후 GS25 토스페이 이벤트 매장에서 페이스페이(계좌/토스페이머니) 결제 (만 17세 이상)</p>
+        
+
+        <div class="coupon-actions">
+          <label class="coupon-check">
+            <input type="checkbox" data-coupon-used="cpn-20261203-gs25">
+            <span>사용 완료</span>
+          </label>
+          <button type="button" class="small-button push" data-coupon-edit="cpn-20261203-gs25">수정</button>
+          <button type="button" class="small-button danger" data-coupon-del="cpn-20261203-gs25">삭제</button>
+        </div>
+      </article></div>
+            </section>
+
+          
+
+          
+        </section>
+      </main>
+
+      <div class="coupon-modal" id="couponModal" hidden="">
+        <div class="coupon-modal-backdrop" data-coupon-close=""></div>
+        <section class="coupon-sheet" role="dialog" aria-modal="true" aria-labelledby="couponFormTitle">
+          <div class="coupon-sheet-head">
+            <h2 id="couponFormTitle">쿠폰 추가</h2>
+            <button type="button" class="coupon-close" data-coupon-close="" aria-label="닫기">✕</button>
+          </div>
+
+          <form id="couponForm">
+            <label>구분
+              <select id="couponType">
+                <option value="offline">🏪 오프라인 매장</option>
+                <option value="online">🌐 온라인</option>
+                <option value="event">🎉 행사</option>
+              </select>
+            </label>
+
+            <label>브랜드 / 사용처
+              <input id="couponBrand" placeholder="예: GS25, 쿠팡, 이마트" required="">
+            </label>
+
+            <label>쿠폰 제목
+              <input id="couponTitle" placeholder="예: GS ALL 멤버십 연결하면 50% 할인" required="">
+            </label>
+
+            <div class="form-grid">
+              <label>할인 혜택
+                <input id="couponBenefit" placeholder="예: 50% 할인">
+              </label>
+              <label>최대 할인 금액
+                <input id="couponBenefitCap" placeholder="예: 최대 3,000원">
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>최소 결제 금액
+                <input id="couponMinSpend" placeholder="예: 5,000원">
+              </label>
+              <label>사용 횟수
+                <input id="couponUses" placeholder="예: 1번">
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>시작일
+                <input type="date" id="couponStarts">
+              </label>
+              <label>마감일
+                <input type="date" id="couponExpires">
+              </label>
+            </div>
+
+            <label>결제 조건 · 유의사항
+              <textarea id="couponCondition" rows="2" placeholder="예: 토스 앱에서 GS ALL 멤버십 연동 후 페이스페이 결제"></textarea>
+            </label>
+
+            <label>추가 메모
+              <textarea id="couponMemo" rows="2" placeholder="나만의 메모 (선택)"></textarea>
+            </label>
+
+            <div class="coupon-form-actions">
+              <button type="button" class="soft-button" data-coupon-close="">취소</button>
+              <button type="submit" class="primary" id="couponSubmit">저장</button>
+            </div>
+          </form>
+        </section>
+      </div></div>
+</body>
+</html>

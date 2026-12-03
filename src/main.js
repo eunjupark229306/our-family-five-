@@ -14,7 +14,7 @@ let currentFamilyId = null;
 const sections = [
   ["🍚", "식단 & 급식표", "이번 달 식단과 급식표"],
   ["🛒", "장보기 / 냉장고 재료", "재료와 장보기 목록"],
-  ["📏", "아이들 성장", "아이들의 키와 몸무게"],
+  ["🎫", "쿠폰 목록", "내가 가진 할인쿠폰"],
   ["🔥", "핫딜정리", "우리 가족 알뜰 쇼핑 기록"],
   ["💳", "카드/멤버십", "카드 혜택과 멤버십 관리"],
   ["💰", "가계부", "가족의 수입과 지출"],
@@ -26,7 +26,7 @@ const navItems = [
   { key: "home", icon: "🏠", label: "홈", title: null, sub: "우리집 다섯식구" },
   { key: "meal", icon: "🍚", label: "식단", title: "식단 & 급식표", sub: "이번 달 식단과 급식표" },
   { key: "shopping", icon: "🛒", label: "장보기", title: "장보기 / 냉장고 재료", sub: "장보기 · 냉장고 · 마트 행사" },
-  { key: "growth", icon: "📏", label: "성장", title: "아이들 성장", sub: "삼형제 성장 기록" },
+  { key: "coupons", icon: "🎫", label: "쿠폰", title: "쿠폰 목록", sub: "내가 가진 할인쿠폰" },
   { key: "deals", icon: "🔥", label: "핫딜", title: "핫딜정리", sub: "알뜰 쇼핑 기록" },
   { key: "cards", icon: "💳", label: "카드", title: "카드/멤버십", sub: "카드 혜택 · 멤버십" },
   { key: "budget", icon: "💰", label: "가계부", title: "가계부", sub: "수입과 지출" },
@@ -427,7 +427,7 @@ async function renderHome() {
 async function openSection(title) {
   history.pushState({ jeongFamilyPage: "menu" }, "", location.href);
   if (title === "식단 & 급식표") return openMealPlan();
-  if (title === "아이들 성장") return openChildrenGrowth();
+  if (title === "쿠폰 목록") return openCoupons();
   if (title === "장보기 / 냉장고 재료") return openShoppingFridge();
   if (title === "집안 관리") return openHouseholdManagement();
   if (title === "핫딜정리") return openHotDeals();
@@ -466,7 +466,7 @@ async function openChildrenSettings() {
 
   app.innerHTML = `
     <main class="shell">
-      ${appHeader("growth")}
+      ${appHeader("meal")}
       <button class="back-button" id="back">← 홈으로</button>
       <section class="card">
         <div class="eyebrow">OUR FAMILY</div>
@@ -539,7 +539,7 @@ async function openMealPlan() {
   if (!settings) return;
 
   if (!settings.institutions.length) {
-    showMessage("먼저 아이들 성장 메뉴에서 기관을 추가해줘.");
+    showMessage("먼저 '아이들 / 기관 설정'에서 기관을 추가해줘.");
     return openChildrenSettings();
   }
 
@@ -887,234 +887,434 @@ async function start() {
   });
 }
 
-// ===== 삼형제 성장 기록 화면 =====
+// ===== 내 쿠폰 목록 화면 =====
+// family_data의 "coupons-v1" 키 하나에 { coupons: [...] } 로 모아 둔다 (기기 간 동기화).
+const COUPON_KEY = "coupons-v1";
+const COUPON_TYPES = {
+  offline: { label: "오프라인", icon: "🏪" },
+  online: { label: "온라인", icon: "🌐" },
+  event: { label: "행사", icon: "🎉" }
+};
 
-async function openChildrenGrowth() {
-  const settings = await loadFamilySettings();
-
-  if (!settings) {
-    alert("아이들 정보를 불러오지 못했어요.");
-    return;
-  }
-
-  const children = settings.children || [
-    { id: "eden", name: "이든이" },
-    { id: "gaon", name: "가온이" },
-    { id: "gyeoun", name: "겨운이" }
-  ];
-
-  const defaults = {
-    eden: { height: 110, weight: 18 },
-    gaon: { height: 95, weight: 14.7 },
-    gyeoun: { height: 87, weight: 12 }
-  };
-
-  app.innerHTML = `
-    <main class="shell">
-      ${appHeader("growth")}
-      <button class="back-button" id="growthBack">← 홈으로</button>
-      <img src="${brothersImage}" alt="우리 삼형제" class="growth-photo" />
-      <header class="page-header">
-      <div class="eyebrow">JEONG FAMILY · GROWTH</div>
-   <h1>우리 삼형제 성장 기록 🌱</h1>
-<p>하루하루 자라는 소중한 순간을 기록해요.</p>
-      </header>
-      <section class="menu-grid" id="growthChildren">
-        ${children.map(child => `
-          <button class="menu-card" data-growth-id="${child.id}">
-            <span class="menu-icon">🌱</span>
-            <strong>${child.name}</strong>
-            <small>성장 기록 보기 →</small>
-          </button>
-        `).join("")}
-      </section>
-    </main>
-  `;
-
-  document.querySelector("#growthBack").onclick = renderHome;
-
-  document.querySelectorAll("[data-growth-id]").forEach(button => {
-    button.onclick = () => openGrowthDetail(
-      children.find(child => child.id === button.dataset.growthId),
-      defaults
-    );
-  });
+function couponTypeOf(coupon) {
+  const type = coupon?.type;
+  return COUPON_TYPES[type] ? type : "offline";
 }
 
-async function openGrowthDetail(child, defaults) {
-  const key = "growth-" + child.id;
-
-  const { data, error } = await supabase
-    .from("family_data")
-    .select("value")
-    .eq("family_id", currentFamilyId)
-    .eq("key", key)
-    .maybeSingle();
-
-  if (error) {
-    alert("성장 기록을 불러오지 못했어요.");
-    return;
-  }
-
-  let records = data?.value?.records || [];
-
-  if (records.length === 0 && defaults[child.id]) {
-    records = [{
-      date: "",
-      height: defaults[child.id].height,
-      weight: defaults[child.id].weight,
-      baseline: true
-    }];
-  }
-
-    function makeGrowthChart(field, unit, title) {
-    const items = [...records]
-      .filter(r => r.date && Number(r[field]) > 0)
-      .sort((a, b) => a.date.localeCompare(b.date));
-
-    if (items.length < 2) {
-      return `
-        <div class="growth-empty">
-          <div style="font-size:28px">🌱</div>
-          <p>기록이 2개 이상 쌓이면</p>
-          <p>${title} 그래프가 나타나!</p>
-        </div>
-      `;
-    }
-
-    const values = items.map(r => Number(r[field]));
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const range = Math.max(max - min, 1);
-    const width = 320;
-    const height = 145;
-    const points = values.map((value, index) => {
-      const x = 20 + index * (280 / (values.length - 1));
-      const y = 35 + (max - value) / range * 70;
-      return `${x},${y}`;
-    });
-
-    return `
-      <div style="overflow-x:auto">
-        <svg viewBox="0 0 320 165"
-          style="width:100%;min-width:260px">
-          <polyline
-            points="${points.join(" ")}"
-            fill="none"
-            stroke="#7fae8f"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"/>
-          ${items.map((item, index) => {
-            const [x, y] = points[index].split(",");
-            return `
-              <circle cx="${x}" cy="${y}" r="5"
-                fill="#7fae8f" stroke="white" stroke-width="2"/>
-              <text x="${x}" y="${Number(y) - 12}"
-                text-anchor="middle" font-size="10"
-                fill="#6b5a4a">${item[field]}${unit}</text>
-              <text x="${x}" y="135"
-                text-anchor="middle" font-size="9"
-                fill="#8b7a6b">${item.date.slice(5)}</text>
-            `;
-          }).join("")}
-        </svg>
-      </div>
-    `;
-  }
-  function showRecords() {
-    const sorted = [...records].sort((a, b) =>
-      (b.date || "").localeCompare(a.date || "")
-    );
-
-    app.innerHTML = `
-      <main class="shell">
-        ${appHeader("growth")}
-        <button class="back-button" id="growthBack">← 아이 선택</button>
-        <header class="page-header">
-          <div class="eyebrow">MY GROWTH RECORD</div>
-          <h1>🌱 ${child.name}의 성장 기록</h1>
-          <p>차곡차곡 기록하면서 변화를 살펴보자!</p>
-        </header>
-
-        <section class="card">
-          <h2>새로운 성장 기록</h2>
-          <form id="growthForm">
-            <label>측정 날짜</label>
-            <input name="date" type="date" required />
-            <label>키 (cm)</label>
-            <input name="height" type="number" step="0.1"
-              min="30" max="220" required placeholder="예: 110" />
-            <label>몸무게 (kg)</label>
-            <input name="weight" type="number" step="0.1"
-              min="1" max="150" required placeholder="예: 18" />
-            <button class="primary" type="submit">기록 저장하기 ❤️</button>
-          </form>
-        </section>
-
-<section class="card">
-  <h2>📏 키 성장 그래프</h2>
-  ${makeGrowthChart("height", "cm", "키")}
-</section>
-
-<section class="card">
-  <h2>⚖️ 몸무게 변화 그래프</h2>
-  ${makeGrowthChart("weight", "kg", "몸무게")}
-</section>
-
-<section class="card">
-  <h2>📈 성장 기록 모아보기</h2>
-  ${sorted.map(record => `
-    <div class="growth-record">
-      <strong>${record.date || "첫 기준 기록 · 날짜 미정"}</strong>
-      <p>키 ${record.height}cm　몸무게 ${record.weight}kg</p>
-    </div>
-  `).join("")}
-</section>
-      </main>
-    `;
-
-    document.querySelector("#growthBack").onclick = openChildrenGrowth;
-
-    document.querySelector("#growthForm").onsubmit = async event => {
-      event.preventDefault();
-
-      const form = new FormData(event.target);
-      const newRecord = {
-        date: form.get("date"),
-        height: Number(form.get("height")),
-        weight: Number(form.get("weight"))
-      };
-
-      const updated = records.filter(record =>
-        record.date !== newRecord.date
-      );
-
-      updated.push(newRecord);
-
-     const { error } = await supabase
-  .from("family_data")
-  .upsert({
-    user_id: currentUser.id,
-    family_id: currentFamilyId,
-    key,
-    value: { records: updated },
-    updated_at: new Date().toISOString()
-  }, { onConflict: "family_id,key" });
-
-if (error) {
-  alert("저장하지 못했어요: " + error.message);
-  return;
+function couponToday() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
-      records = updated;
-      alert("성장 기록을 클라우드에 저장했어요! ❤️");
-      showRecords();
+
+function couponDaysLeft(dateText) {
+  if (!dateText) return null;
+  const [year, month, day] = String(dateText).split("-").map(Number);
+  if (!year || !month || !day) return null;
+  const target = new Date(year, month - 1, day);
+  if (isNaN(target.getTime())) return null;
+  return Math.round((target - couponToday()) / 86400000);
+}
+
+function couponDateText(dateText) {
+  if (!dateText) return "";
+  const [year, month, day] = String(dateText).split("-");
+  if (!year || !month || !day) return String(dateText);
+  return `${year}.${month}.${day}`;
+}
+
+function couponIsEvent(coupon) {
+  return couponTypeOf(coupon) === "event";
+}
+
+function couponStatus(coupon) {
+  if (coupon.used) return "used";
+  const days = couponDaysLeft(coupon.expiresAt);
+  if (days !== null && days < 0) return "expired";
+  return "available";
+}
+
+function couponDday(coupon) {
+  const status = couponStatus(coupon);
+  if (status === "used") return { text: "사용 완료", tone: "done" };
+  if (status === "expired") return { text: couponIsEvent(coupon) ? "종료" : "만료", tone: "done" };
+
+  const days = couponDaysLeft(coupon.expiresAt);
+  if (days === null) return { text: "기간 없음", tone: "none" };
+  if (days === 0) return { text: "오늘 마감", tone: "urgent" };
+  if (days <= 3) return { text: `D-${days}`, tone: "urgent" };
+  if (days <= 7) return { text: `D-${days}`, tone: "soon" };
+  return { text: `D-${days}`, tone: "calm" };
+}
+
+function couponSort(a, b) {
+  const rank = coupon => (couponStatus(coupon) === "available" ? 0 : 1);
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
+
+  const daysA = couponDaysLeft(a.expiresAt);
+  const daysB = couponDaysLeft(b.expiresAt);
+  if (daysA === null && daysB === null) return 0;
+  if (daysA === null) return 1;
+  if (daysB === null) return -1;
+
+  // 사용 가능: 마감 임박순 / 사용 완료·만료: 최근 것부터
+  return couponStatus(a) === "available" ? daysA - daysB : daysB - daysA;
+}
+
+async function openCoupons() {
+  const saved = await loadSection(COUPON_KEY);
+  if (saved === undefined) return;
+
+  let store = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  let coupons = Array.isArray(store.coupons) ? store.coupons : [];
+  let filter = "all";
+  let editingId = null;
+
+  function newCouponId() {
+    return `cpn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function readForm() {
+    const value = id => document.querySelector(id)?.value.trim() || "";
+    return {
+      type: COUPON_TYPES[document.querySelector("#couponType")?.value] ? document.querySelector("#couponType").value : "offline",
+      brand: value("#couponBrand"),
+      title: value("#couponTitle"),
+      benefit: value("#couponBenefit"),
+      benefitCap: value("#couponBenefitCap"),
+      minSpend: value("#couponMinSpend"),
+      expiresAt: value("#couponExpires"),
+      startsAt: value("#couponStarts"),
+      uses: value("#couponUses"),
+      condition: value("#couponCondition"),
+      memo: value("#couponMemo")
     };
   }
 
-  showRecords();
-}
+  function fillForm(coupon) {
+    const fields = {
+      "#couponType": couponTypeOf(coupon),
+      "#couponBrand": coupon?.brand || "",
+      "#couponTitle": coupon?.title || "",
+      "#couponBenefit": coupon?.benefit || "",
+      "#couponBenefitCap": coupon?.benefitCap || "",
+      "#couponMinSpend": coupon?.minSpend || "",
+      "#couponExpires": coupon?.expiresAt || "",
+      "#couponStarts": coupon?.startsAt || "",
+      "#couponUses": coupon?.uses || "",
+      "#couponCondition": coupon?.condition || "",
+      "#couponMemo": coupon?.memo || ""
+    };
+    Object.entries(fields).forEach(([selector, fieldValue]) => {
+      const field = document.querySelector(selector);
+      if (field) field.value = fieldValue;
+    });
+    document.querySelector("#couponFormTitle").textContent = coupon ? "쿠폰 수정" : "쿠폰 추가";
+  }
 
+  function openForm(coupon = null) {
+    editingId = coupon?.id || null;
+    fillForm(coupon);
+    const modal = document.querySelector("#couponModal");
+    if (modal) modal.hidden = false;
+    document.querySelector("#couponBrand")?.focus();
+  }
+
+  function closeForm() {
+    editingId = null;
+    const modal = document.querySelector("#couponModal");
+    if (modal) modal.hidden = true;
+  }
+
+  async function persist(next) {
+    const ok = await saveSection(COUPON_KEY, { ...store, coupons: next });
+    if (ok) coupons = next;
+    return ok;
+  }
+
+  function couponCardHtml(coupon) {
+    const status = couponStatus(coupon);
+    const type = COUPON_TYPES[couponTypeOf(coupon)];
+    const dday = couponDday(coupon);
+    const closed = status !== "available";
+    const period = coupon.startsAt && coupon.expiresAt
+      ? `${couponDateText(coupon.startsAt)} ~ ${couponDateText(coupon.expiresAt)}`
+      : coupon.expiresAt
+        ? `~ ${couponDateText(coupon.expiresAt)}`
+        : coupon.startsAt
+          ? `${couponDateText(coupon.startsAt)} ~`
+          : "기간 없음";
+
+    const conds = [
+      coupon.minSpend ? ["최소 결제", coupon.minSpend] : null,
+      [couponIsEvent(coupon) ? "행사 기간" : "사용 기간", period],
+      coupon.uses ? ["사용 횟수", coupon.uses] : null
+    ].filter(Boolean);
+
+    return `
+      <article class="coupon-card${closed ? " is-done" : ""}${dday.tone === "urgent" ? " is-urgent" : ""}" data-coupon-id="${esc(coupon.id)}">
+        <div class="coupon-head">
+          <span class="coupon-brand">${esc(coupon.brand || "쿠폰")}</span>
+          <span class="coupon-chip ${esc(couponTypeOf(coupon))}">${type.icon} ${type.label}</span>
+          <span class="coupon-dday ${dday.tone}">${esc(dday.text)}</span>
+        </div>
+
+        <h3 class="coupon-title">${esc(coupon.title || "쿠폰")}</h3>
+
+        ${coupon.benefit || coupon.benefitCap
+          ? `<p class="coupon-benefit">${esc(coupon.benefit || "할인")}${coupon.benefitCap ? `<small>${coupon.benefit ? "· " : ""}${esc(coupon.benefitCap)}</small>` : ""}</p>`
+          : ""}
+
+        <dl class="coupon-conds">
+          ${conds.map(([label, text]) => `
+            <div><dt>${esc(label)}</dt><dd>${esc(text)}</dd></div>
+          `).join("")}
+        </dl>
+
+        ${coupon.condition ? `<p class="coupon-note"><b>결제 조건</b> ${esc(coupon.condition)}</p>` : ""}
+        ${coupon.memo ? `<p class="coupon-note"><b>메모</b> ${esc(coupon.memo)}</p>` : ""}
+
+        <div class="coupon-actions">
+          <label class="coupon-check">
+            <input type="checkbox" data-coupon-used="${esc(coupon.id)}" ${coupon.used ? "checked" : ""}>
+            <span>${couponIsEvent(coupon) ? "참여 완료" : "사용 완료"}</span>
+          </label>
+          <button type="button" class="small-button push" data-coupon-edit="${esc(coupon.id)}">수정</button>
+          <button type="button" class="small-button danger" data-coupon-del="${esc(coupon.id)}">삭제</button>
+        </div>
+      </article>`;
+  }
+
+  function render() {
+    const visible = coupons
+      .filter(coupon => filter === "all" || couponTypeOf(coupon) === filter)
+      .slice()
+      .sort(couponSort);
+
+    const available = visible.filter(coupon => couponStatus(coupon) === "available");
+    const closed = visible.filter(coupon => couponStatus(coupon) !== "available");
+
+    const countOf = value => coupons.filter(coupon =>
+      value === "all" || couponTypeOf(coupon) === value
+    ).length;
+
+    const eventOnly = filter === "event";
+    const availableTitle = eventOnly ? "진행 중인 행사" : "사용 가능";
+    const closedTitle = eventOnly ? "지난 행사" : "사용 완료·만료";
+
+    const filterButton = (value, label) => `
+      <button type="button" class="soft-button${filter === value ? " on" : ""}" data-coupon-filter="${value}">
+        ${label} <small>${countOf(value)}</small>
+      </button>`;
+
+    const emptyBox = coupons.length
+      ? `<div class="coupon-empty">${filter === "all" ? "" : esc(COUPON_TYPES[filter].label) + " "}쿠폰이 아직 없어요.<br>+ 쿠폰 추가로 담아 둘 수 있어요.</div>`
+      : `<div class="coupon-empty">아직 담아 둔 쿠폰이 없어요.<br>받은 쿠폰을 <b>+ 쿠폰 추가</b>로 하나씩 모아 봐요 🎫</div>`;
+
+    app.innerHTML = `
+      <main class="shell" data-page="coupons">
+        ${appHeader("coupons")}
+        <button class="back-button" id="couponBack">← 홈으로</button>
+
+        <header class="page-header">
+          <div class="eyebrow">MY COUPONS</div>
+          <h1>🎫 쿠폰 목록</h1>
+          <p>받아 둔 할인쿠폰을 오프라인·온라인·행사로 나눠서 봐요.</p>
+        </header>
+
+        <section class="card coupon-board">
+          <div class="coupon-board-head">
+            <div>
+              <h2>내가 가진 쿠폰</h2>
+              <p>사용 가능 <b>${coupons.filter(coupon => couponStatus(coupon) === "available").length}개</b> · 전체 ${coupons.length}개</p>
+            </div>
+            <button type="button" class="primary coupon-add" id="couponAdd">+ 쿠폰 추가</button>
+          </div>
+
+          <div class="tab-menu" id="couponFilters" aria-label="쿠폰 구분">
+            ${filterButton("all", "전체")}
+            ${filterButton("offline", "🏪 오프라인")}
+            ${filterButton("online", "🌐 온라인")}
+            ${filterButton("event", "🎉 행사")}
+          </div>
+
+          ${available.length ? `
+            <section class="coupon-group">
+              <h3 class="coupon-group-title">${availableTitle} <span>${available.length}</span></h3>
+              <div class="coupon-list">${available.map(couponCardHtml).join("")}</div>
+            </section>` : ""}
+
+          ${closed.length ? `
+            <section class="coupon-group closed">
+              <h3 class="coupon-group-title">${closedTitle} <span>${closed.length}</span></h3>
+              <div class="coupon-list">${closed.map(couponCardHtml).join("")}</div>
+            </section>` : ""}
+
+          ${visible.length ? "" : emptyBox}
+        </section>
+      </main>
+
+      <div class="coupon-modal" id="couponModal" hidden>
+        <div class="coupon-modal-backdrop" data-coupon-close></div>
+        <section class="coupon-sheet" role="dialog" aria-modal="true" aria-labelledby="couponFormTitle">
+          <div class="coupon-sheet-head">
+            <h2 id="couponFormTitle">쿠폰 추가</h2>
+            <button type="button" class="coupon-close" data-coupon-close aria-label="닫기">✕</button>
+          </div>
+
+          <form id="couponForm">
+            <label>구분
+              <select id="couponType">
+                <option value="offline">🏪 오프라인 매장</option>
+                <option value="online">🌐 온라인</option>
+                <option value="event">🎉 행사</option>
+              </select>
+            </label>
+
+            <label>브랜드 / 사용처
+              <input id="couponBrand" placeholder="예: GS25, 쿠팡, 이마트" required>
+            </label>
+
+            <label>쿠폰 제목
+              <input id="couponTitle" placeholder="예: GS ALL 멤버십 연결하면 50% 할인" required>
+            </label>
+
+            <div class="form-grid">
+              <label>할인 혜택
+                <input id="couponBenefit" placeholder="예: 50% 할인">
+              </label>
+              <label>최대 할인 금액
+                <input id="couponBenefitCap" placeholder="예: 최대 3,000원">
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>최소 결제 금액
+                <input id="couponMinSpend" placeholder="예: 5,000원">
+              </label>
+              <label>사용 횟수
+                <input id="couponUses" placeholder="예: 1번">
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>시작일
+                <input type="date" id="couponStarts">
+              </label>
+              <label>마감일
+                <input type="date" id="couponExpires">
+              </label>
+            </div>
+
+            <label>결제 조건 · 유의사항
+              <textarea id="couponCondition" rows="2" placeholder="예: 토스 앱에서 GS ALL 멤버십 연동 후 페이스페이 결제"></textarea>
+            </label>
+
+            <label>추가 메모
+              <textarea id="couponMemo" rows="2" placeholder="나만의 메모 (선택)"></textarea>
+            </label>
+
+            <div class="coupon-form-actions">
+              <button type="button" class="soft-button" data-coupon-close>취소</button>
+              <button type="submit" class="primary" id="couponSubmit">저장</button>
+            </div>
+          </form>
+        </section>
+      </div>`;
+
+    document.querySelector("#couponBack").addEventListener("click", renderHome);
+    document.querySelector("#couponAdd").addEventListener("click", () => openForm());
+
+    document.querySelectorAll("[data-coupon-filter]").forEach(button => {
+      button.addEventListener("click", () => {
+        filter = button.dataset.couponFilter;
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-coupon-close]").forEach(button => {
+      button.addEventListener("click", closeForm);
+    });
+
+    document.querySelectorAll("[data-coupon-edit]").forEach(button => {
+      button.addEventListener("click", () => {
+        const coupon = coupons.find(item => item.id === button.dataset.couponEdit);
+        if (coupon) openForm(coupon);
+      });
+    });
+
+    document.querySelectorAll("[data-coupon-del]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const id = button.dataset.couponDel;
+        const coupon = coupons.find(item => item.id === id);
+        if (!coupon) return;
+        if (!confirm(`"${coupon.title || "쿠폰"}"을(를) 지울까요?`)) return;
+        button.disabled = true;
+        const ok = await persist(coupons.filter(item => item.id !== id));
+        if (ok) render();
+        else button.disabled = false;
+      });
+    });
+
+    document.querySelectorAll("[data-coupon-used]").forEach(input => {
+      input.addEventListener("change", async () => {
+        const id = input.dataset.couponUsed;
+        const nowIso = new Date().toISOString();
+        const next = coupons.map(coupon => coupon.id === id
+          ? { ...coupon, used: input.checked, usedAt: input.checked ? nowIso : null, updatedAt: nowIso }
+          : coupon);
+        input.disabled = true;
+        const ok = await persist(next);
+        if (ok) render();
+        else input.disabled = false;
+      });
+    });
+
+    document.querySelector("#couponForm").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const form = readForm();
+      if (!form.brand || !form.title) {
+        showMessage("브랜드와 쿠폰 제목은 꼭 적어 줘.");
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      let next;
+
+      if (editingId) {
+        next = coupons.map(coupon => coupon.id === editingId
+          ? { ...coupon, ...form, updatedAt: nowIso }
+          : coupon);
+      } else {
+        next = [{
+          id: newCouponId(),
+          ...form,
+          used: false,
+          usedAt: null,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        }, ...coupons];
+      }
+
+      const submitButton = document.querySelector("#couponSubmit");
+      if (submitButton) submitButton.disabled = true;
+
+      if (await persist(next)) {
+        editingId = null;
+        render();
+      } else if (submitButton) {
+        submitButton.disabled = false;
+      }
+    });
+
+    if (editingId === null) {
+      const modal = document.querySelector("#couponModal");
+      if (modal && !modal.hidden) modal.hidden = true;
+    }
+  }
+
+  render();
+}
 async function openShoppingFridge() {
   const { data: { user } } = await supabase.auth.getUser();
 
