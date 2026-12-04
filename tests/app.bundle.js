@@ -1749,7 +1749,10 @@ function budgetItemRow(item) {
       </div>
       <div class="budget-item-side">
         <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
-        <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">\uC0AD\uC81C</button>
+        <div class="budget-item-acts">
+          <button type="button" class="budget-edit" data-edit-${isIncome ? "income" : "expense"}="${esc(item.id)}" aria-label="\uC218\uC815">\u270F\uFE0F</button>
+          <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">\uC0AD\uC81C</button>
+        </div>
       </div>
     </div>`;
 }
@@ -1892,7 +1895,10 @@ async function openBudget(monthParam) {
                 <p>${esc(item.category)} \xB7 ${budgetWon(item.amount)} \xB7 ${esc(item.expected_date || item.transaction_date)}</p>
               </div>
               <div class="budget-item-side">
-                <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">\uC785\uAE08 \uC644\uB8CC</button>
+                <div class="budget-item-acts">
+                  <button type="button" class="budget-edit" data-edit-income="${esc(item.id)}" aria-label="\uC218\uC815">\u270F\uFE0F</button>
+                  <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">\uC785\uAE08 \uC644\uB8CC</button>
+                </div>
               </div>
             </div>
           `).join("")}
@@ -1954,6 +1960,7 @@ async function openBudget(monthParam) {
             <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
             <input id="expenseMemo" type="text" placeholder="\uCD94\uAC00\uB85C \uAE30\uB85D\uD560 \uB0B4\uC6A9">
 
+            <p class="budget-edit-note" hidden></p>
             <button type="submit">\uC9C0\uCD9C \uC800\uC7A5\uD558\uAE30</button>
           </form>
         </details>
@@ -1984,6 +1991,7 @@ async function openBudget(monthParam) {
             <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
             <input id="incomeMemo" type="text" placeholder="\uCD94\uAC00\uB85C \uAE30\uB85D\uD560 \uB0B4\uC6A9">
 
+            <p class="budget-edit-note" hidden></p>
             <button type="submit">\uC218\uC785 \uC800\uC7A5\uD558\uAE30</button>
           </form>
         </details>
@@ -2014,6 +2022,56 @@ async function openBudget(monthParam) {
   document.querySelector("#budgetBack").onclick = renderHome;
   document.querySelectorAll("[data-budget-month]").forEach((button) => {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+  const beginEdit = (item) => {
+    const isIncome = item.type === "income";
+    const form = document.querySelector(isIncome ? "#incomeForm" : "#expenseForm");
+    const categorySelect = document.querySelector(isIncome ? "#incomeCategory" : "#expenseCategory");
+    const dateInput = document.querySelector(isIncome ? "#incomeDate" : "#expenseDate");
+    if (!form || !categorySelect || !dateInput) return;
+    if (item.category && ![...categorySelect.options].some((option) => option.value === item.category)) {
+      const option = document.createElement("option");
+      option.value = item.category;
+      option.textContent = item.category;
+      categorySelect.appendChild(option);
+    }
+    categorySelect.value = item.category || "";
+    document.querySelector(isIncome ? "#incomeTitle" : "#expenseTitle").value = item.title || "";
+    document.querySelector(isIncome ? "#incomeAmount" : "#expenseAmount").value = item.amount ?? "";
+    document.querySelector(isIncome ? "#incomeMemo" : "#expenseMemo").value = item.memo || "";
+    const itemDate = String(item.transaction_date || "").slice(0, 10);
+    if (itemDate) {
+      if (itemDate < dateInput.min) dateInput.min = `${year}-01-01`;
+      if (itemDate > dateInput.max) dateInput.max = `${year}-12-31`;
+      dateInput.value = itemDate;
+    }
+    form.dataset.editId = item.id;
+    form.dataset.editReceived = item.is_received === false ? "0" : "1";
+    const note = form.querySelector(".budget-edit-note");
+    if (note) {
+      note.hidden = false;
+      note.innerHTML = `\u270F\uFE0F <strong>${esc(item.title)}</strong> \uB0B4\uC5ED\uC744 \uACE0\uCE58\uB294 \uC911\uC774\uC57C.
+        <button type="button" class="budget-edit-cancel">\uC218\uC815 \uCDE8\uC18C</button>`;
+      note.querySelector(".budget-edit-cancel").onclick = () => openBudget(selectedMonth);
+    }
+    form.querySelector("button[type='submit']").textContent = "\uC218\uC815 \uC800\uC7A5";
+    const wrap = form.closest("details");
+    if (wrap) wrap.open = true;
+    if (typeof form.scrollIntoView === "function") {
+      form.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  };
+  document.querySelectorAll("[data-edit-expense]").forEach((button) => {
+    button.onclick = () => {
+      const item = rows2.find((row) => String(row.id) === button.dataset.editExpense);
+      if (item) beginEdit(item);
+    };
+  });
+  document.querySelectorAll("[data-edit-income]").forEach((button) => {
+    button.onclick = () => {
+      const item = rows2.find((row) => String(row.id) === button.dataset.editIncome);
+      if (item) beginEdit(item);
+    };
   });
   const deleteRow = async (type, id) => {
     if (!confirm(type === "expense" ? "\uC774 \uC9C0\uCD9C \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD560\uAE4C? \uC0AD\uC81C\uD558\uBA74 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC5B4." : "\uC774 \uC218\uC785 \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD560\uAE4C? \uC0AD\uC81C\uD558\uBA74 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC5B4.")) return;
@@ -2049,6 +2107,8 @@ async function openBudget(monthParam) {
   });
   document.querySelector("#expenseForm").onsubmit = async (event) => {
     event.preventDefault();
+    const form = event.currentTarget;
+    const editId = form.dataset.editId;
     const category = document.querySelector("#expenseCategory").value;
     const title = document.querySelector("#expenseTitle").value.trim();
     const amount = Number(document.querySelector("#expenseAmount").value);
@@ -2058,8 +2118,24 @@ async function openBudget(monthParam) {
       alert("\uC9C0\uCD9C \uD56D\uBAA9, \uB0B4\uC6A9, \uAE08\uC561, \uACB0\uC81C\uC77C\uC744 \uD655\uC778\uD574 \uC918.");
       return;
     }
-    if (transactionDate < monthStart || transactionDate > monthMax) {
+    if (!editId && (transactionDate < monthStart || transactionDate > monthMax)) {
       alert(`${selectedMonth}\uC6D4\uC5D0 \uD574\uB2F9\uD558\uB294 \uACB0\uC81C\uC77C\uC744 \uC785\uB825\uD574 \uC918.`);
+      return;
+    }
+    if (editId) {
+      const { error: error2 } = await supabase.from("budget_transactions").update({
+        category,
+        title,
+        amount,
+        transaction_date: transactionDate,
+        memo: memo || null
+      }).eq("id", editId).eq("family_id", currentFamilyId).eq("type", "expense");
+      if (error2) {
+        alert("\uC9C0\uCD9C\uC744 \uC218\uC815\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error2.message);
+        return;
+      }
+      alert("\uC9C0\uCD9C \uB0B4\uC5ED\uC744 \uC218\uC815\uD588\uC5B4!");
+      openBudget(selectedMonth);
       return;
     }
     const { error } = await supabase.from("budget_transactions").insert({
@@ -2081,6 +2157,8 @@ async function openBudget(monthParam) {
   };
   document.querySelector("#incomeForm").onsubmit = async (event) => {
     event.preventDefault();
+    const form = event.currentTarget;
+    const editId = form.dataset.editId;
     const category = document.querySelector("#incomeCategory").value;
     const title = document.querySelector("#incomeTitle").value.trim();
     const amount = Number(document.querySelector("#incomeAmount").value);
@@ -2090,8 +2168,35 @@ async function openBudget(monthParam) {
       alert("\uC218\uC785 \uC885\uB958, \uB0B4\uC6A9, \uAE08\uC561, \uC785\uAE08\uC77C\uC744 \uD655\uC778\uD574 \uC918.");
       return;
     }
-    if (transactionDate < monthStart || transactionDate > monthMax) {
+    if (!editId && (transactionDate < monthStart || transactionDate > monthMax)) {
       alert(`${selectedMonth}\uC6D4\uC5D0 \uD574\uB2F9\uD558\uB294 \uC785\uAE08\uC77C\uC744 \uC785\uB825\uD574 \uC918.`);
+      return;
+    }
+    if (editId) {
+      const wasReceived = form.dataset.editReceived !== "0";
+      const patch = {
+        category,
+        title,
+        amount,
+        transaction_date: transactionDate,
+        memo: memo || null
+      };
+      if (wasReceived) {
+        patch.is_received = true;
+        patch.received_date = transactionDate;
+        patch.expected_date = null;
+      } else {
+        patch.is_received = false;
+        patch.expected_date = transactionDate;
+        patch.received_date = null;
+      }
+      const { error: error2 } = await supabase.from("budget_transactions").update(patch).eq("id", editId).eq("family_id", currentFamilyId).eq("type", "income");
+      if (error2) {
+        alert("\uC218\uC785\uC744 \uC218\uC815\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error2.message);
+        return;
+      }
+      alert("\uC218\uC785 \uB0B4\uC5ED\uC744 \uC218\uC815\uD588\uC5B4!");
+      openBudget(selectedMonth);
       return;
     }
     const { error } = await supabase.from("budget_transactions").insert({

@@ -1845,7 +1845,10 @@ function budgetItemRow(item) {
       </div>
       <div class="budget-item-side">
         <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
-        <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">삭제</button>
+        <div class="budget-item-acts">
+          <button type="button" class="budget-edit" data-edit-${isIncome ? "income" : "expense"}="${esc(item.id)}" aria-label="수정">✏️</button>
+          <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">삭제</button>
+        </div>
       </div>
     </div>`;
 }
@@ -2042,7 +2045,10 @@ async function openBudget(monthParam) {
                 <p>${esc(item.category)} · ${budgetWon(item.amount)} · ${esc(item.expected_date || item.transaction_date)}</p>
               </div>
               <div class="budget-item-side">
-                <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">입금 완료</button>
+                <div class="budget-item-acts">
+                  <button type="button" class="budget-edit" data-edit-income="${esc(item.id)}" aria-label="수정">✏️</button>
+                  <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">입금 완료</button>
+                </div>
               </div>
             </div>
           `).join("")}
@@ -2108,6 +2114,7 @@ async function openBudget(monthParam) {
             <label>메모 (선택)</label>
             <input id="expenseMemo" type="text" placeholder="추가로 기록할 내용">
 
+            <p class="budget-edit-note" hidden></p>
             <button type="submit">지출 저장하기</button>
           </form>
         </details>
@@ -2138,6 +2145,7 @@ async function openBudget(monthParam) {
             <label>메모 (선택)</label>
             <input id="incomeMemo" type="text" placeholder="추가로 기록할 내용">
 
+            <p class="budget-edit-note" hidden></p>
             <button type="submit">수입 저장하기</button>
           </form>
         </details>
@@ -2170,6 +2178,66 @@ async function openBudget(monthParam) {
 
   document.querySelectorAll("[data-budget-month]").forEach(button => {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+
+  // ✏️ 연필: 그 내역의 값으로 입력 폼을 채우고 '수정 저장'으로 바꿔 둔다.
+  const beginEdit = item => {
+    const isIncome = item.type === "income";
+    const form = document.querySelector(isIncome ? "#incomeForm" : "#expenseForm");
+    const categorySelect = document.querySelector(isIncome ? "#incomeCategory" : "#expenseCategory");
+    const dateInput = document.querySelector(isIncome ? "#incomeDate" : "#expenseDate");
+    if (!form || !categorySelect || !dateInput) return;
+
+    if (item.category && ![...categorySelect.options].some(option => option.value === item.category)) {
+      const option = document.createElement("option");
+      option.value = item.category;
+      option.textContent = item.category;
+      categorySelect.appendChild(option);
+    }
+    categorySelect.value = item.category || "";
+    document.querySelector(isIncome ? "#incomeTitle" : "#expenseTitle").value = item.title || "";
+    document.querySelector(isIncome ? "#incomeAmount" : "#expenseAmount").value = item.amount ?? "";
+    document.querySelector(isIncome ? "#incomeMemo" : "#expenseMemo").value = item.memo || "";
+
+    const itemDate = String(item.transaction_date || "").slice(0, 10);
+    if (itemDate) {
+      // 다른 달에 잡힌 예정 수입도 그 날짜 그대로 고칠 수 있게 범위를 넓힌다.
+      if (itemDate < dateInput.min) dateInput.min = `${year}-01-01`;
+      if (itemDate > dateInput.max) dateInput.max = `${year}-12-31`;
+      dateInput.value = itemDate;
+    }
+
+    form.dataset.editId = item.id;
+    form.dataset.editReceived = item.is_received === false ? "0" : "1";
+
+    const note = form.querySelector(".budget-edit-note");
+    if (note) {
+      note.hidden = false;
+      note.innerHTML = `✏️ <strong>${esc(item.title)}</strong> 내역을 고치는 중이야.
+        <button type="button" class="budget-edit-cancel">수정 취소</button>`;
+      note.querySelector(".budget-edit-cancel").onclick = () => openBudget(selectedMonth);
+    }
+    form.querySelector("button[type='submit']").textContent = "수정 저장";
+
+    const wrap = form.closest("details");
+    if (wrap) wrap.open = true;
+    if (typeof form.scrollIntoView === "function") {
+      form.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  };
+
+  document.querySelectorAll("[data-edit-expense]").forEach(button => {
+    button.onclick = () => {
+      const item = rows.find(row => String(row.id) === button.dataset.editExpense);
+      if (item) beginEdit(item);
+    };
+  });
+
+  document.querySelectorAll("[data-edit-income]").forEach(button => {
+    button.onclick = () => {
+      const item = rows.find(row => String(row.id) === button.dataset.editIncome);
+      if (item) beginEdit(item);
+    };
   });
 
   const deleteRow = async (type, id) => {
@@ -2226,6 +2294,8 @@ async function openBudget(monthParam) {
   document.querySelector("#expenseForm").onsubmit = async (event) => {
     event.preventDefault();
 
+    const form = event.currentTarget;
+    const editId = form.dataset.editId;
     const category = document.querySelector("#expenseCategory").value;
     const title = document.querySelector("#expenseTitle").value.trim();
     const amount = Number(document.querySelector("#expenseAmount").value);
@@ -2237,8 +2307,32 @@ async function openBudget(monthParam) {
       return;
     }
 
-    if (transactionDate < monthStart || transactionDate > monthMax) {
+    if (!editId && (transactionDate < monthStart || transactionDate > monthMax)) {
       alert(`${selectedMonth}월에 해당하는 결제일을 입력해 줘.`);
+      return;
+    }
+
+    if (editId) {
+      const { error } = await supabase
+        .from("budget_transactions")
+        .update({
+          category,
+          title,
+          amount,
+          transaction_date: transactionDate,
+          memo: memo || null
+        })
+        .eq("id", editId)
+        .eq("family_id", currentFamilyId)
+        .eq("type", "expense");
+
+      if (error) {
+        alert("지출을 수정하지 못했어요: " + error.message);
+        return;
+      }
+
+      alert("지출 내역을 수정했어!");
+      openBudget(selectedMonth);
       return;
     }
 
@@ -2267,6 +2361,8 @@ async function openBudget(monthParam) {
   document.querySelector("#incomeForm").onsubmit = async (event) => {
     event.preventDefault();
 
+    const form = event.currentTarget;
+    const editId = form.dataset.editId;
     const category = document.querySelector("#incomeCategory").value;
     const title = document.querySelector("#incomeTitle").value.trim();
     const amount = Number(document.querySelector("#incomeAmount").value);
@@ -2278,8 +2374,44 @@ async function openBudget(monthParam) {
       return;
     }
 
-    if (transactionDate < monthStart || transactionDate > monthMax) {
+    if (!editId && (transactionDate < monthStart || transactionDate > monthMax)) {
       alert(`${selectedMonth}월에 해당하는 입금일을 입력해 줘.`);
+      return;
+    }
+
+    if (editId) {
+      const wasReceived = form.dataset.editReceived !== "0";
+      const patch = {
+        category,
+        title,
+        amount,
+        transaction_date: transactionDate,
+        memo: memo || null
+      };
+      if (wasReceived) {
+        patch.is_received = true;
+        patch.received_date = transactionDate;
+        patch.expected_date = null;
+      } else {
+        patch.is_received = false;
+        patch.expected_date = transactionDate;
+        patch.received_date = null;
+      }
+
+      const { error } = await supabase
+        .from("budget_transactions")
+        .update(patch)
+        .eq("id", editId)
+        .eq("family_id", currentFamilyId)
+        .eq("type", "income");
+
+      if (error) {
+        alert("수입을 수정하지 못했어요: " + error.message);
+        return;
+      }
+
+      alert("수입 내역을 수정했어!");
+      openBudget(selectedMonth);
       return;
     }
 

@@ -138,12 +138,60 @@ assert(saved && saved.transaction_date === date(11, 20), "선택한 달(11월) �
 assert(page.includes("372,000원"), "11월 쓴 금액이 새 지출까지 더해 다시 계산된다");
 assert(page.includes("718,000원"), "올해 총 지출에도 새 지출이 반영된다");
 
+// ✏️ 연필: 이름·금액 고치기
+const expenseItem = [...window.document.querySelectorAll(".budget-item")]
+  .find(item => item.textContent.includes("이마트 장보기"));
+const pencil = expenseItem && expenseItem.querySelector("[data-edit-expense]");
+assert(!!pencil, "지출 내역에 연필(수정) 버튼이 있다");
+assert(!!expenseItem.querySelector("[data-delete-expense]"), "연필 옆에 삭제 버튼이 그대로 있다");
+const editTargetId = pencil.dataset.editExpense;
+await click(pencil);
+assert(window.document.querySelector("#expenseTitle").value === "이마트 장보기", "연필을 누르면 지출 폼이 현재 이름으로 채워진다");
+assert(Number(window.document.querySelector("#expenseAmount").value) === 50000, "금액도 현재 값으로 채워진다");
+assert(window.document.querySelector("#expenseCategory").value === "식비·생필품", "항목도 현재 값으로 채워진다");
+assert(window.document.querySelector("#expenseDate").value === date(11, 20), "결제일도 현재 값으로 채워진다");
+assert(window.document.querySelector("#expenseForm") !== null, "폼이 열려 있다");
+assert(!window.document.querySelector("#expenseForm .budget-edit-note").hidden, "수정 중이라는 안내가 보인다");
+assert(window.document.querySelector("#expenseForm button[type='submit']").textContent.includes("수정"), "저장 버튼이 '수정 저장'으로 바뀐다");
+
+window.document.querySelector("#expenseTitle").value = "이마트 장보기(수정)";
+window.document.querySelector("#expenseAmount").value = "60000";
+window.document.querySelector("#expenseForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+await tick(90);
+
+const edited = budget.budget_transactions.find(item => String(item.id) === String(editTargetId));
+assert(!!edited && edited.title === "이마트 장보기(수정)", "고친 이름이 같은 내역에 반영된다");
+assert(edited && Number(edited.amount) === 60000, "고친 금액이 같은 내역에 반영된다");
+assert(budget.budget_transactions.length === 9, "수정은 내역을 늘리지 않는다");
+page = text();
+assert(page.includes("이마트 장보기(수정)"), "바뀐 이름이 목록에 보인다");
+assert(page.includes("382,000원"), "11월 쓴 금액이 고친 금액으로 다시 계산된다");
+assert(page.includes("728,000원"), "올해 총 지출도 같이 갱신된다");
+
+// ✏️ 연필: 수입 이름 고치기
+const incomeItem = [...window.document.querySelectorAll(".budget-item")]
+  .find(item => item.textContent.includes("기프티콘 판매") && item.querySelector("[data-edit-income]"));
+const incomePencil = incomeItem && incomeItem.querySelector("[data-edit-income]");
+assert(!!incomePencil, "수입 내역에도 연필(수정) 버튼이 있다");
+await click(incomePencil);
+assert(window.document.querySelector("#incomeTitle").value === "기프티콘 판매", "수입 폼도 현재 이름으로 채워진다");
+assert(Number(window.document.querySelector("#incomeAmount").value) === 8000, "수입 금액도 채워진다");
+window.document.querySelector("#incomeTitle").value = "기프티콘 판매(11월)";
+window.document.querySelector("#incomeForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+await tick(90);
+const editedIncome = budget.budget_transactions.find(item => item.title === "기프티콘 판매(11월)");
+assert(!!editedIncome, "고친 수입 이름이 저장된다");
+assert(editedIncome && editedIncome.is_received === true, "수입의 입금 상태는 그대로 남는다");
+page = text();
+assert(page.includes("기프티콘 판매(11월)"), "바뀐 수입 이름이 보인다");
+assert(page.includes("382,000원") && page.includes("728,000원"), "수입 수정은 지출 합계를 건드리지 않는다");
+
 // 1월처럼 비어 있는 달
 await click(monthButton(1));
 page = text();
 assert(page.includes("1월 한 달 예산"), "1월 버튼도 1월 화면으로 열린다");
 assert(page.includes("아직 등록된 지출이 없어"), "내역이 없는 달은 빈 상태를 보여 준다");
-assert(page.includes("718,000원"), "다른 달로 옮겨도 올해 총 지출은 그대로다");
+assert(page.includes("728,000원"), "다른 달로 옮겨도 올해 총 지출은 그대로다");
 
 // 지출 삭제
 await click(monthButton(12));
@@ -154,7 +202,7 @@ await tick(120);
 page = text();
 assert(!page.includes("마트 장보기"), "삭제한 12월 지출이 목록에서 빠진다");
 assert(page.includes("12월 쓴 금액 26,000원"), "남은 12월 지출로 합계를 다시 계산한다");
-assert(page.includes("598,000원"), "삭제한 지출이 올해 총 지출에서도 빠진다");
+assert(page.includes("608,000원"), "삭제한 지출이 올해 총 지출에서도 빠진다");
 
 // 설정 행이 없는 경우: 한 달 예산은 207만 원으로 보이고, 설정 행을 한 번 만들어 둔다
 budget.budget_settings.length = 0;

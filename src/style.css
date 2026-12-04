@@ -1366,9 +1366,16 @@ form {
   font-size: 14px;
 }
 
+.budget-item-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.budget-edit,
 .budget-del,
 .budget-receive {
-  margin-top: 4px;
   padding: 4px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1377,9 +1384,39 @@ form {
   font-size: 11.5px;
 }
 
+.budget-edit {
+  color: var(--brown-d);
+  background: var(--card-2);
+}
+
 .budget-receive {
   color: var(--brown-d);
   background: var(--card-2);
+}
+
+.budget-edit-note {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed #e2cfb8;
+  border-radius: 10px;
+  background: #fdf7ee;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.budget-edit-note strong {
+  color: var(--brown-d);
+}
+
+.budget-edit-cancel {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 11.5px;
 }
 
 .budget-category {
