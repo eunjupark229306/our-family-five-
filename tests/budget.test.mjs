@@ -100,6 +100,11 @@ assert(!page.includes("25,744,000"), "연간 계획 예산(2,574만 원) 표시�
 assert(!page.includes("2,132,000"), "예전 월 예산(2,132,000원)이 남아 있지 않다");
 assert(!page.includes("999,999"), "작년 지출은 올해 합계에 섞이지 않는다");
 
+assert(
+  budget.budget_settings[0].initial_balance === 0 && budget.budget_settings[0].monthly_budget === 2070000,
+  "남아 있던 1년 예산·초기잔액 값이 한 달 예산 207만 원·초기잔액 0으로 맞춰진다"
+);
+
 const chips = window.document.querySelectorAll("[data-budget-month]");
 assert(chips.length === 12, "1월~12월 버튼이 12개 있다");
 assert(chips[0].textContent.trim() === "1월" && chips[11].textContent.trim() === "12월", "월 버튼 이름이 1월~12월이다");

@@ -1876,37 +1876,49 @@ async function openBudget(monthParam) {
 
   const now = new Date();
   const year = now.getFullYear();
-  const monthlyBudget = Number(settings?.monthly_budget ?? BUDGET_MONTHLY_FALLBACK) || BUDGET_MONTHLY_FALLBACK;
+  // 한 달 예산은 207만 원. 설정 행이 없거나 예전 값이 남아 있으면 아래에서 207만 원으로 맞춘다.
+  const monthlyBudget = BUDGET_MONTHLY_FALLBACK;
   const requestedMonth = Number(monthParam);
   const selectedMonth = Number.isFinite(requestedMonth) && requestedMonth >= 1 && requestedMonth <= 12
     ? Math.round(requestedMonth)
     : now.getMonth() + 1;
 
-  // 설정 행이 아직 없으면 한 달 예산(207만 원)·초기잔액 0으로 한 번만 만들어 둔다.
-  if (!settings) {
-    try {
-      const { error: upsertError } = await supabase
-        .from("budget_settings")
-        .upsert({
-          family_id: currentFamilyId,
-          budget_year: year,
-          monthly_budget: monthlyBudget,
-          initial_balance: 0
-        }, { onConflict: "family_id" });
+  // 설정 행이 없으면 한 달 예산(207만 원)·초기잔액 0으로 만들어 두고,
+  // 예전 1년 예산 값이 남아 있으면 207만 원으로 고친다.
+  const budgetSettingsPayload = { monthly_budget: monthlyBudget, initial_balance: 0 };
+  const needsSettingsFix = !settings ||
+    Number(settings.monthly_budget) !== monthlyBudget ||
+    Number(settings.initial_balance ?? 0) !== 0;
 
-      // family_id 고유 제약이 없는 표라면 upsert가 막히니 새 줄로 넣어 본다.
-      if (upsertError) {
+  if (needsSettingsFix) {
+    try {
+      if (settings) {
         await supabase
           .from("budget_settings")
-          .insert({
+          .update(budgetSettingsPayload)
+          .eq("family_id", currentFamilyId);
+      } else {
+        const { error: upsertError } = await supabase
+          .from("budget_settings")
+          .upsert({
             family_id: currentFamilyId,
             budget_year: year,
-            monthly_budget: monthlyBudget,
-            initial_balance: 0
-          });
+            ...budgetSettingsPayload
+          }, { onConflict: "family_id" });
+
+        // family_id 고유 제약이 없는 표라면 upsert가 막히니 새 줄로 넣어 본다.
+        if (upsertError) {
+          await supabase
+            .from("budget_settings")
+            .insert({
+              family_id: currentFamilyId,
+              budget_year: year,
+              ...budgetSettingsPayload
+            });
+        }
       }
     } catch (error) {
-      // 설정 행이 없어도 화면은 기본 한 달 예산으로 그대로 동작한다.
+      // 설정을 못 고쳐도 화면은 한 달 예산 207만 원으로 그대로 동작한다.
     }
   }
 

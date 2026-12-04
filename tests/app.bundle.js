@@ -1770,24 +1770,28 @@ async function openBudget(monthParam) {
   }
   const now = /* @__PURE__ */ new Date();
   const year = now.getFullYear();
-  const monthlyBudget = Number(settings?.monthly_budget ?? BUDGET_MONTHLY_FALLBACK) || BUDGET_MONTHLY_FALLBACK;
+  const monthlyBudget = BUDGET_MONTHLY_FALLBACK;
   const requestedMonth = Number(monthParam);
   const selectedMonth = Number.isFinite(requestedMonth) && requestedMonth >= 1 && requestedMonth <= 12 ? Math.round(requestedMonth) : now.getMonth() + 1;
-  if (!settings) {
+  const budgetSettingsPayload = { monthly_budget: monthlyBudget, initial_balance: 0 };
+  const needsSettingsFix = !settings || Number(settings.monthly_budget) !== monthlyBudget || Number(settings.initial_balance ?? 0) !== 0;
+  if (needsSettingsFix) {
     try {
-      const { error: upsertError } = await supabase.from("budget_settings").upsert({
-        family_id: currentFamilyId,
-        budget_year: year,
-        monthly_budget: monthlyBudget,
-        initial_balance: 0
-      }, { onConflict: "family_id" });
-      if (upsertError) {
-        await supabase.from("budget_settings").insert({
+      if (settings) {
+        await supabase.from("budget_settings").update(budgetSettingsPayload).eq("family_id", currentFamilyId);
+      } else {
+        const { error: upsertError } = await supabase.from("budget_settings").upsert({
           family_id: currentFamilyId,
           budget_year: year,
-          monthly_budget: monthlyBudget,
-          initial_balance: 0
-        });
+          ...budgetSettingsPayload
+        }, { onConflict: "family_id" });
+        if (upsertError) {
+          await supabase.from("budget_settings").insert({
+            family_id: currentFamilyId,
+            budget_year: year,
+            ...budgetSettingsPayload
+          });
+        }
       }
     } catch (error) {
     }
