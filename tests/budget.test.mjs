@@ -204,6 +204,21 @@ assert(!page.includes("마트 장보기"), "삭제한 12월 지출이 목록에�
 assert(page.includes("12월 쓴 금액 26,000원"), "남은 12월 지출로 합계를 다시 계산한다");
 assert(page.includes("608,000원"), "삭제한 지출이 올해 총 지출에서도 빠진다");
 
+// ✏️ 들어올 수입(예정)도 연필로 고친다
+const pendingItem = [...window.document.querySelectorAll(".budget-item")]
+  .find(item => item.textContent.includes("아동수당") && item.querySelector("[data-edit-income]"));
+const pendingPencil = pendingItem && pendingItem.querySelector("[data-edit-income]");
+assert(!!pendingPencil, "들어올 수입에도 연필(수정) 버튼이 있다");
+await click(pendingPencil);
+assert(window.document.querySelector("#incomeCategory").value === "수당", "목록에 없던 '수당' 항목도 그대로 채워진다");
+assert(window.document.querySelector("#incomeTitle").value === "아동수당", "예정 수입 이름이 채워진다");
+window.document.querySelector("#incomeTitle").value = "아동수당(12월)";
+window.document.querySelector("#incomeForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+await tick(90);
+const pendingEdited = budget.budget_transactions.find(item => item.title === "아동수당(12월)");
+assert(!!pendingEdited && pendingEdited.is_received === false, "예정 수입은 입금 전 상태로 남는다");
+assert(pendingEdited && pendingEdited.expected_date === date(12, 25), "예정일도 그대로 유지된다");
+
 // 설정 행이 없는 경우: 한 달 예산은 207만 원으로 보이고, 설정 행을 한 번 만들어 둔다
 budget.budget_settings.length = 0;
 await preview.openSectionByName("가계부");
