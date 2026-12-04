@@ -111,6 +111,13 @@ assert(
   expenseOptions.indexOf("의료비") === expenseOptions.indexOf("장난감·용품") + 1,
   "'의료비'는 '장난감·용품' 다음, '비상금 사용' 앞에 놓인다"
 );
+assert(expenseOptions.includes("교육비"), "지출 항목에 '교육비'가 있다");
+assert(
+  expenseOptions.indexOf("교육비") === expenseOptions.indexOf("보육료") + 1,
+  "'교육비'는 '보육료' 다음, '장난감·용품' 앞에 놓인다"
+);
+assert(!expenseOptions.includes("어린이집 추가납부"), "지출 항목에서 '어린이집 추가납부'가 빠졌다");
+assert(expenseOptions.includes("보육료"), "'보육료'는 그대로 남아 있다");
 
 const chips = window.document.querySelectorAll("[data-budget-month]");
 assert(chips.length === 12, "1월~12월 버튼이 12개 있다");

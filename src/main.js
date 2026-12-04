@@ -2096,7 +2096,7 @@ async function openBudget(monthParam) {
               <option value="식비·생필품">식비·생필품</option>
               <option value="OTT">OTT</option>
               <option value="보육료">보육료</option>
-              <option value="어린이집 추가납부">어린이집 추가납부</option>
+              <option value="교육비">교육비</option>
               <option value="장난감·용품">장난감·용품</option>
               <option value="의료비">의료비</option>
               <option value="비상금 사용">비상금 사용</option>
