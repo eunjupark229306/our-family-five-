@@ -105,6 +105,13 @@ assert(
   "남아 있던 1년 예산·초기잔액 값이 한 달 예산 207만 원·초기잔액 0으로 맞춰진다"
 );
 
+const expenseOptions = [...window.document.querySelectorAll("#expenseCategory option")].map(option => option.value);
+assert(expenseOptions.includes("의료비"), "지출 항목에 '의료비'가 있다");
+assert(
+  expenseOptions.indexOf("의료비") === expenseOptions.indexOf("장난감·용품") + 1,
+  "'의료비'는 '장난감·용품' 다음, '비상금 사용' 앞에 놓인다"
+);
+
 const chips = window.document.querySelectorAll("[data-budget-month]");
 assert(chips.length === 12, "1월~12월 버튼이 12개 있다");
 assert(chips[0].textContent.trim() === "1월" && chips[11].textContent.trim() === "12월", "월 버튼 이름이 1월~12월이다");
