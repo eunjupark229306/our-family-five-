@@ -6,6 +6,114 @@ var store = globalThis.__familyRows || (globalThis.__familyRows = /* @__PURE__ *
 var rows = store;
 var hidden = globalThis.__familyHiddenKeys || (globalThis.__familyHiddenKeys = /* @__PURE__ */ new Set());
 var blocked = globalThis.__familyBlockedKeys || (globalThis.__familyBlockedKeys = /* @__PURE__ */ new Set());
+var budgetTables = globalThis.__budgetTables || (globalThis.__budgetTables = {
+  budget_settings: [],
+  budget_transactions: []
+});
+var sequence = 0;
+var nextId = () => `bt-${++sequence}`;
+function budgetRows(table) {
+  if (!budgetTables[table]) budgetTables[table] = [];
+  return budgetTables[table];
+}
+function matches(row, filters) {
+  return filters.every(([column, kind, value]) => {
+    const current = row[column];
+    if (kind === "eq") return current === value;
+    if (kind === "gte") return current >= value;
+    if (kind === "lt") return current < value;
+    if (kind === "lte") return current <= value;
+    if (kind === "in") return Array.isArray(value) && value.includes(current);
+    return true;
+  });
+}
+function budgetQuery(table, op, payload) {
+  const state = { filters: [], order: null };
+  const execute = () => {
+    const all = budgetRows(table);
+    const hit = all.filter((row) => matches(row, state.filters));
+    if (op === "select") {
+      let data = hit.map((row) => JSON.parse(JSON.stringify(row)));
+      if (state.order) {
+        const [column, options] = state.order;
+        const direction = options && options.ascending === false ? -1 : 1;
+        data.sort((a, b) => {
+          if (a[column] === b[column]) return 0;
+          return a[column] > b[column] ? direction : -direction;
+        });
+      }
+      return { data, error: null };
+    }
+    if (op === "insert") {
+      budgetRows(table).push(JSON.parse(JSON.stringify(payload)));
+      return { data: null, error: null };
+    }
+    if (op === "upsert") {
+      const keys = Object.keys(payload);
+      const existing = all.find((row) => row.family_id !== void 0 && row.family_id === payload.family_id);
+      if (existing) Object.assign(existing, JSON.parse(JSON.stringify(payload)));
+      else budgetRows(table).push(JSON.parse(JSON.stringify(payload)));
+      return { data: null, error: null, keys };
+    }
+    if (op === "update") {
+      hit.forEach((row) => Object.assign(row, JSON.parse(JSON.stringify(payload))));
+      return { data: null, error: null };
+    }
+    if (op === "delete") {
+      for (const row of hit) {
+        const index = budgetRows(table).indexOf(row);
+        if (index >= 0) budgetRows(table).splice(index, 1);
+      }
+      return { data: null, error: null };
+    }
+    return { data: null, error: null };
+  };
+  const chain = {
+    eq(column, value) {
+      state.filters.push([column, "eq", value]);
+      return chain;
+    },
+    gte(column, value) {
+      state.filters.push([column, "gte", value]);
+      return chain;
+    },
+    lt(column, value) {
+      state.filters.push([column, "lt", value]);
+      return chain;
+    },
+    lte(column, value) {
+      state.filters.push([column, "lte", value]);
+      return chain;
+    },
+    in(column, values) {
+      state.filters.push([column, "in", values]);
+      return chain;
+    },
+    order(column, options) {
+      state.order = [column, options];
+      return chain;
+    },
+    limit() {
+      return chain;
+    },
+    maybeSingle: async () => {
+      const result = execute();
+      return { data: result.data && result.data[0] ? result.data[0] : null, error: null };
+    },
+    single: async () => {
+      const result = execute();
+      return { data: result.data && result.data[0] ? result.data[0] : null, error: null };
+    },
+    then(resolve, reject) {
+      try {
+        resolve(execute());
+      } catch (error) {
+        if (reject) reject(error);
+      }
+    }
+  };
+  return chain;
+}
 function createClient() {
   return {
     auth: {
@@ -16,7 +124,30 @@ function createClient() {
       signOut: async () => ({ error: null }),
       signInWithOAuth: async () => ({ error: null })
     },
-    from() {
+    from(table) {
+      if (table === "budget_settings" || table === "budget_transactions") {
+        return {
+          select() {
+            return budgetQuery(table, "select");
+          },
+          insert(record) {
+            const rowsToSave = Array.isArray(record) ? record : [record];
+            rowsToSave.forEach((item) => {
+              budgetRows(table).push(Object.assign({ id: nextId() }, JSON.parse(JSON.stringify(item))));
+            });
+            return Promise.resolve({ data: null, error: null });
+          },
+          upsert(record) {
+            return Promise.resolve(budgetQuery(table, "upsert", record));
+          },
+          update(patch) {
+            return budgetQuery(table, "update", patch);
+          },
+          delete() {
+            return budgetQuery(table, "delete");
+          }
+        };
+      }
       return {
         select() {
           const filters = {};
@@ -1585,7 +1716,44 @@ async function openHouseholdManagement() {
   }
   render();
 }
-async function openBudget() {
+var BUDGET_MONTHLY_FALLBACK = 207e4;
+var BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+function budgetMonthRange(year, month) {
+  const start2 = `${year}-${String(month).padStart(2, "0")}-01`;
+  const end = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  return { start: start2, end };
+}
+function budgetMonthEnd(year, month) {
+  const lastDay = new Date(year, month, 0).getDate();
+  return `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+}
+function budgetWon(value) {
+  return `${Number(value || 0).toLocaleString("ko-KR")}\uC6D0`;
+}
+function budgetMonthBar(year, selectedMonth) {
+  return `
+    <div class="budget-months" role="tablist" aria-label="${year}\uB144 \uC6D4 \uC120\uD0DD">
+      ${BUDGET_MONTHS.map((month) => `
+        <button type="button" role="tab" class="budget-month${month === selectedMonth ? " on" : ""}"
+          data-budget-month="${month}" aria-selected="${month === selectedMonth}">${month}\uC6D4</button>
+      `).join("")}
+    </div>`;
+}
+function budgetItemRow(item) {
+  const isIncome = item.type === "income";
+  return `
+    <div class="budget-item">
+      <div class="budget-item-main">
+        <strong>${esc(item.title)}</strong>
+        <p>${esc(item.category)} \xB7 ${esc(item.transaction_date)}${isIncome ? item.is_received ? " \xB7 \uC785\uAE08\uB428" : " \xB7 \uC608\uC815" : ""}${item.memo ? ` \xB7 ${esc(item.memo)}` : ""}</p>
+      </div>
+      <div class="budget-item-side">
+        <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
+        <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">\uC0AD\uC81C</button>
+      </div>
+    </div>`;
+}
+async function openBudget(monthParam) {
   if (!currentFamilyId) {
     alert("\uAC00\uC871 \uACF5\uAC04\uC744 \uD655\uC778\uD560 \uC218 \uC5C6\uC5B4\uC694.");
     return;
@@ -1600,101 +1768,60 @@ async function openBudget() {
     alert("\uAC00\uACC4\uBD80 \uC124\uC815\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + settingsError.message);
     return;
   }
-  const { data: transactions, error: transactionError } = await supabase.from("budget_transactions").select("*").eq("family_id", currentFamilyId).order("transaction_date", { ascending: false });
+  const now = /* @__PURE__ */ new Date();
+  const year = now.getFullYear();
+  const monthlyBudget = Number(settings?.monthly_budget ?? BUDGET_MONTHLY_FALLBACK) || BUDGET_MONTHLY_FALLBACK;
+  const requestedMonth = Number(monthParam);
+  const selectedMonth = Number.isFinite(requestedMonth) && requestedMonth >= 1 && requestedMonth <= 12 ? Math.round(requestedMonth) : now.getMonth() + 1;
+  if (!settings) {
+    try {
+      const { error: upsertError } = await supabase.from("budget_settings").upsert({
+        family_id: currentFamilyId,
+        budget_year: year,
+        monthly_budget: monthlyBudget,
+        initial_balance: 0
+      }, { onConflict: "family_id" });
+      if (upsertError) {
+        await supabase.from("budget_settings").insert({
+          family_id: currentFamilyId,
+          budget_year: year,
+          monthly_budget: monthlyBudget,
+          initial_balance: 0
+        });
+      }
+    } catch (error) {
+    }
+  }
+  const { data: transactions, error: transactionError } = await supabase.from("budget_transactions").select("*").eq("family_id", currentFamilyId).gte("transaction_date", `${year}-01-01`).lt("transaction_date", `${year + 1}-01-01`).order("transaction_date", { ascending: false });
   if (transactionError) {
     alert("\uC218\uC785\xB7\uC9C0\uCD9C \uB0B4\uC5ED\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + transactionError.message);
     return;
   }
-  const initialBalance = Number(settings?.initial_balance ?? 20144e3);
-  const income = (transactions || []).filter((item) => item.type === "income" && item.is_received).reduce((sum, item) => sum + Number(item.amount), 0);
-  const expense = (transactions || []).filter((item) => item.type === "expense").reduce((sum, item) => sum + Number(item.amount), 0);
-  const balance = initialBalance + income - expense;
-  const today = /* @__PURE__ */ new Date();
+  const rows2 = transactions || [];
+  const { start: monthStart, end: monthEnd } = budgetMonthRange(year, selectedMonth);
+  const monthMax = budgetMonthEnd(year, selectedMonth);
+  const inMonth = (item) => item.transaction_date >= monthStart && item.transaction_date < monthEnd;
+  const monthRows = rows2.filter(inMonth);
+  const monthExpenses = monthRows.filter((item) => item.type === "expense");
+  const monthIncomes = monthRows.filter((item) => item.type === "income" && item.is_received);
+  const monthExpense = monthExpenses.reduce((sum, item) => sum + Number(item.amount), 0);
+  const monthIncome = monthIncomes.reduce((sum, item) => sum + Number(item.amount), 0);
+  const remaining = monthlyBudget - monthExpense;
+  const usedPercent = monthlyBudget > 0 ? Math.min(100, Math.round(monthExpense / monthlyBudget * 100)) : monthExpense > 0 ? 100 : 0;
+  const yearExpense = rows2.filter((item) => item.type === "expense").reduce((sum, item) => sum + Number(item.amount), 0);
+  const yearIncome = rows2.filter((item) => item.type === "income" && item.is_received).reduce((sum, item) => sum + Number(item.amount), 0);
+  const pendingIncomes = rows2.filter((item) => item.type === "income" && !item.is_received);
+  const categoryTotals = {};
+  monthExpenses.forEach((item) => {
+    categoryTotals[item.category] = (categoryTotals[item.category] || 0) + Number(item.amount);
+  });
+  const categoryList = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
   const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0")
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
   ].join("-");
-  const pendingIncome = (transactions || []).filter(
-    (item) => item.type === "income" && !item.is_received
-  );
-  const receivedIncome = (transactions || []).filter(
-    (item) => item.type === "income" && item.is_received
-  );
-  const selectedYear = Number(settings?.budget_year ?? 2027);
-  const monthlyBudget = Number(settings?.monthly_budget ?? 2132e3);
-  const monthlyExpenses = Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const monthString = String(month).padStart(2, "0");
-    const startDate = `${selectedYear}-${monthString}-01`;
-    const endDate = month === 12 ? `${selectedYear + 1}-01-01` : `${selectedYear}-${String(month + 1).padStart(2, "0")}-01`;
-    const spent = (transactions || []).filter(
-      (item) => item.type === "expense" && item.transaction_date >= startDate && item.transaction_date < endDate
-    ).reduce((sum, item) => sum + Number(item.amount), 0);
-    return {
-      month,
-      spent,
-      remaining: monthlyBudget - spent
-    };
-  });
-  const annualIncomes = (transactions || []).filter(
-    (item) => item.type === "income" && item.is_received && item.transaction_date >= `${selectedYear}-01-01` && item.transaction_date < `${selectedYear + 1}-01-01`
-  );
-  const annualIncomeTotal = annualIncomes.reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-  const incomeByCategory = {
-    "\uAE30\uD504\uD2F0\uCF58 \uD310\uB9E4": 0,
-    "\uC571\uD14C\uD06C": 0,
-    "\uACF5\uBAA8\uC8FC": 0,
-    "\uAE30\uD0C0 \uC218\uC785": 0
-  };
-  annualIncomes.forEach((item) => {
-    if (incomeByCategory[item.category] !== void 0) {
-      incomeByCategory[item.category] += Number(item.amount);
-    }
-  });
-  const annualExpenses = (transactions || []).filter(
-    (item) => item.type === "expense" && item.transaction_date >= `${selectedYear}-01-01` && item.transaction_date < `${selectedYear + 1}-01-01`
-  );
-  const annualExpenseTotal = annualExpenses.reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-  const expenseByCategory = {};
-  annualExpenses.forEach((item) => {
-    expenseByCategory[item.category] = (expenseByCategory[item.category] || 0) + Number(item.amount);
-  });
-  const annualExpenseList = Object.entries(expenseByCategory).sort((a, b) => b[1] - a[1]);
-  const monthlyIncomes = Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const monthString = String(month).padStart(2, "0");
-    const startDate = `${selectedYear}-${monthString}-01`;
-    const endDate = month === 12 ? `${selectedYear + 1}-01-01` : `${selectedYear}-${String(month + 1).padStart(2, "0")}-01`;
-    const income2 = annualIncomes.filter(
-      (item) => item.transaction_date >= startDate && item.transaction_date < endDate
-    ).reduce((sum, item) => sum + Number(item.amount), 0);
-    return { month, income: income2 };
-  });
-  const maxMonthlyIncome = Math.max(
-    1,
-    ...monthlyIncomes.map((item) => item.income)
-  );
-  const monthlyExpensesForChart = Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const monthString = String(month).padStart(2, "0");
-    const startDate = `${selectedYear}-${monthString}-01`;
-    const endDate = month === 12 ? `${selectedYear + 1}-01-01` : `${selectedYear}-${String(month + 1).padStart(2, "0")}-01`;
-    const expense2 = annualExpenses.filter(
-      (item) => item.transaction_date >= startDate && item.transaction_date < endDate
-    ).reduce((sum, item) => sum + Number(item.amount), 0);
-    return { month, expense: expense2 };
-  });
-  const maxMonthlyExpense = Math.max(
-    1,
-    ...monthlyExpensesForChart.map((item) => item.expense)
-  );
+  const defaultDate = selectedMonth === now.getMonth() + 1 && year === now.getFullYear() ? todayString : monthStart;
   app.innerHTML = `
     <main class="shell">
       ${appHeader("budget")}
@@ -1703,322 +1830,296 @@ async function openBudget() {
       <header class="page-header">
         <div class="eyebrow">JEONG FAMILY BUDGET</div>
         <h1>\u{1F4B0} \uC815\uAC00\uB124 \uAC00\uACC4\uBD80</h1>
-        <p>2027\uB144 \uC6B0\uB9AC \uAC00\uC871\uC758 \uD55C \uD574 \uC0B4\uB9BC</p>
+        <p>${year}\uB144 \xB7 \uD55C \uB2EC \uC608\uC0B0\uC73C\uB85C \uBCF4\uB294 \uC6B0\uB9AC \uC9D1 \uC0B4\uB9BC</p>
       </header>
 
-      <section class="card">
-        <h2>\uC6B0\uB9AC \uAC00\uC871 \uD604\uC7AC \uC794\uC561</h2>
-        <h1>${balance.toLocaleString("ko-KR")}\uC6D0</h1>
-        <p>\uCD08\uAE30 \uC0DD\uD65C\uBE44 ${initialBalance.toLocaleString("ko-KR")}\uC6D0</p>
-        <p>\uC2E4\uC81C \uC218\uC785 +${income.toLocaleString("ko-KR")}\uC6D0</p>
-        <p>\uC2E4\uC81C \uC9C0\uCD9C -${expense.toLocaleString("ko-KR")}\uC6D0</p>
-      </section>
+      <section class="card budget-summary">
+        ${budgetMonthBar(year, selectedMonth)}
 
-      <section class="card">
-        <h2>\u{1F4C5} 2027\uB144 \uC608\uC0B0</h2>
-        <p>\uC6D4 \uAE30\uBCF8 \uC608\uC0B0 2,132,000\uC6D0</p>
-        <p>\uC5F0\uAC04 \uACC4\uD68D \uC608\uC0B0 25,744,000\uC6D0</p>
-        <p>\uBE44\uC0C1\uAE08 \uC6D4 \uC801\uB9BD 200,000\uC6D0</p>
-      </section>
+        <div class="eyebrow">MONTHLY BUDGET</div>
+        <h2 class="budget-title">${selectedMonth}\uC6D4 \uD55C \uB2EC \uC608\uC0B0</h2>
+        <h1 class="budget-amount">${budgetWon(monthlyBudget)}</h1>
 
-      <section class="card">
-        <h2>\u{1F4B0} ${selectedYear}\uB144 \uC5F0\uAC04 \uBD80\uC218\uC785</h2>
-
-        <div style="
-          background:#fdf4e8;
-          border-radius:14px;
-          padding:18px;
-          margin-top:14px;
-        ">
-          <p style="color:#8b7a6b; font-size:13px; margin:0;">
-            \uC2E4\uC81C \uC785\uAE08\uB41C \uBD80\uC218\uC785 \uCD1D\uC561
-          </p>
-          <h1 style="color:#6e4520; margin:8px 0 0;">
-            ${annualIncomeTotal.toLocaleString("ko-KR")}\uC6D0
-          </h1>
+        <div class="budget-bar${remaining < 0 ? " over" : ""}">
+          <i style="width:${usedPercent}%"></i>
         </div>
+        <p class="budget-usage">
+          ${budgetWon(monthExpense)} \uC37C\uC5B4\uC694 \xB7 ${usedPercent}% \uC0AC\uC6A9
+        </p>
 
-        <h3 style="margin-top:22px;">\uC218\uC785 \uC885\uB958\uBCC4 \uD569\uACC4</h3>
-
-        ${Object.entries(incomeByCategory).map(([category, amount]) => `
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            padding:12px 0;
-            border-bottom:1px solid #efe3d6;
-          ">
-            <span>${esc(category)}</span>
-            <strong>${amount.toLocaleString("ko-KR")}\uC6D0</strong>
+        <div class="budget-figures">
+          <div>
+            <span>${selectedMonth}\uC6D4 \uC4F4 \uAE08\uC561</span>
+            <strong>${budgetWon(monthExpense)}</strong>
           </div>
-        `).join("")}
-      </section>
-      <section class="card">
-        <h2>\u{1F4B8} ${selectedYear}\uB144 \uC5F0\uAC04 \uC9C0\uCD9C</h2>
-
-        <div style="
-          background:#fdf4e8;
-          border-radius:14px;
-          padding:18px;
-          margin-top:14px;
-        ">
-          <p style="color:#8b7a6b; font-size:13px; margin:0;">
-            \uC2E4\uC81C \uC9C0\uCD9C \uCD1D\uC561
-          </p>
-          <h1 style="color:#6e4520; margin:8px 0 0;">
-            ${annualExpenseTotal.toLocaleString("ko-KR")}\uC6D0
-          </h1>
+          <div>
+            <span>${selectedMonth}\uC6D4 \uB0A8\uC740 \uC608\uC0B0</span>
+            <strong class="${remaining < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(remaining)}</strong>
+          </div>
+          <div>
+            <span>${selectedMonth}\uC6D4 \uB4E4\uC5B4\uC628 \uC218\uC785</span>
+            <strong class="budget-income">+${budgetWon(monthIncome)}</strong>
+          </div>
         </div>
 
-        <h3 style="margin-top:22px;">\uC9C0\uCD9C \uD56D\uBAA9\uBCC4 \uD569\uACC4</h3>
+        ${remaining < 0 ? `<p class="budget-over">\uC774\uBC88 \uB2EC\uC740 \uD55C \uB2EC \uC608\uC0B0\uC744 ${budgetWon(Math.abs(remaining))} \uB118\uC5C8\uC5B4\uC694.</p>` : ""}
+      </section>
 
-        ${annualExpenseList.length > 0 ? annualExpenseList.map(([category, amount]) => `
-            <div style="
-              display:flex;
-              justify-content:space-between;
-              padding:12px 0;
-              border-bottom:1px solid #efe3d6;
-            ">
+      <section class="card budget-year">
+        <div class="budget-year-row">
+          <div>
+            <span>${year}\uB144 \uCD1D \uC9C0\uCD9C</span>
+            <strong>${budgetWon(yearExpense)}</strong>
+          </div>
+          <div>
+            <span>${year}\uB144 \uCD1D \uC218\uC785</span>
+            <strong class="budget-income">+${budgetWon(yearIncome)}</strong>
+          </div>
+        </div>
+      </section>
+
+      ${pendingIncomes.length ? `
+        <section class="card">
+          <h2>\u{1F4B5} \uB4E4\uC5B4\uC62C \uC218\uC785</h2>
+          ${pendingIncomes.map((item) => `
+            <div class="budget-item">
+              <div class="budget-item-main">
+                <strong>${esc(item.title)}</strong>
+                <p>${esc(item.category)} \xB7 ${budgetWon(item.amount)} \xB7 ${esc(item.expected_date || item.transaction_date)}</p>
+              </div>
+              <div class="budget-item-side">
+                <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">\uC785\uAE08 \uC644\uB8CC</button>
+              </div>
+            </div>
+          `).join("")}
+        </section>
+      ` : ""}
+
+      <section class="card">
+        <h2>\u{1F9FE} ${selectedMonth}\uC6D4 \uC9C0\uCD9C \uB0B4\uC5ED</h2>
+        ${monthExpenses.length ? monthExpenses.map(budgetItemRow).join("") : `<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4. \uC774 \uB2EC\uC758 \uD55C \uB2EC \uC608\uC0B0\uC740 ${budgetWon(monthlyBudget)}\uC774\uC57C.</p>`}
+      </section>
+
+      <section class="card">
+        <h2>\u{1F4B0} ${selectedMonth}\uC6D4 \uC218\uC785 \uB0B4\uC5ED</h2>
+        ${monthIncomes.length ? monthIncomes.map(budgetItemRow).join("") : '<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4.</p>'}
+      </section>
+
+      ${categoryList.length ? `
+        <section class="card">
+          <h2>\u{1F4CA} ${selectedMonth}\uC6D4 \uD56D\uBAA9\uBCC4 \uC9C0\uCD9C</h2>
+          ${categoryList.map(([category, amount]) => `
+            <div class="budget-category">
               <span>${esc(category)}</span>
-              <strong>${amount.toLocaleString("ko-KR")}\uC6D0</strong>
-            </div>
-          `).join("") : '<p style="color:#a8988a;">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4.</p>'}
-      </section>
-            <section class="card">
-        <h2>\u{1F4C9} \uC6D4\uBCC4 \uC9C0\uCD9C \uADF8\uB798\uD504</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          \uB9E4\uC6D4 \uC2E4\uC81C\uB85C \uC9C0\uCD9C\uD55C \uAE08\uC561\uC774\uC57C.
-        </p>
-
-        <div style="
-          display:flex;
-          align-items:flex-end;
-          gap:8px;
-          height:190px;
-          margin-top:24px;
-          padding:10px 0;
-          border-bottom:1px solid #efe3d6;
-        ">
-          ${monthlyExpensesForChart.map((item) => `
-            <div style="
-              flex:1;
-              display:flex;
-              flex-direction:column;
-              align-items:center;
-              justify-content:flex-end;
-              height:100%;
-              min-width:0;
-            ">
-              <span style="
-                font-size:10px;
-                color:#8b7a6b;
-                margin-bottom:5px;
-                white-space:nowrap;
-              ">
-                ${item.expense > 0 ? item.expense.toLocaleString("ko-KR") : ""}
-              </span>
-
-              <div style="
-                width:100%;
-                max-width:28px;
-                height:${item.expense > 0 ? Math.max(5, item.expense / maxMonthlyExpense * 125) : 2}px;
-                background:#e2a48b;
-                border-radius:6px 6px 0 0;
-              "></div>
-
-              <span style="font-size:11px; color:#7d6b5b; margin-top:8px;">
-                ${item.month}\uC6D4
-              </span>
+              <strong>${budgetWon(amount)}</strong>
             </div>
           `).join("")}
-        </div>
-      </section>
+        </section>
+      ` : ""}
+
       <section class="card">
-        <h2>\u{1F4C8} \uC6D4\uBCC4 \uBD80\uC218\uC785 \uADF8\uB798\uD504</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          \uB9E4\uC6D4 \uC2E4\uC81C\uB85C \uC785\uAE08\uB41C \uBD80\uC218\uC785\uC774\uC57C.
-        </p>
+        <details class="budget-form-wrap" open>
+          <summary>\u2795 ${selectedMonth}\uC6D4 \uC9C0\uCD9C \uAE30\uB85D\uD558\uAE30</summary>
+          <form id="expenseForm" class="budget-form">
+            <label>\uC9C0\uCD9C \uD56D\uBAA9</label>
+            <select id="expenseCategory" required>
+              <option value="">\uD56D\uBAA9 \uC120\uD0DD</option>
+              <option value="\uC8FC\uAC70\uBE44">\uC8FC\uAC70\uBE44</option>
+              <option value="\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4">\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4</option>
+              <option value="\uBCF4\uD5D8\uB8CC">\uBCF4\uD5D8\uB8CC</option>
+              <option value="\uD1B5\uC2E0\uBE44">\uD1B5\uC2E0\uBE44</option>
+              <option value="\uCCAD\uC57D\uC800\uCD95">\uCCAD\uC57D\uC800\uCD95</option>
+              <option value="\uC2DD\uBE44\xB7\uC0DD\uD544\uD488">\uC2DD\uBE44\xB7\uC0DD\uD544\uD488</option>
+              <option value="OTT">OTT</option>
+              <option value="\uBCF4\uC721\uB8CC">\uBCF4\uC721\uB8CC</option>
+              <option value="\uC5B4\uB9B0\uC774\uC9D1 \uCD94\uAC00\uB0A9\uBD80">\uC5B4\uB9B0\uC774\uC9D1 \uCD94\uAC00\uB0A9\uBD80</option>
+              <option value="\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488">\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488</option>
+              <option value="\uBE44\uC0C1\uAE08 \uC0AC\uC6A9">\uBE44\uC0C1\uAE08 \uC0AC\uC6A9</option>
+              <option value="\uAE30\uD0C0">\uAE30\uD0C0</option>
+            </select>
 
-        <div style="
-          display:flex;
-          align-items:flex-end;
-          gap:8px;
-          height:190px;
-          margin-top:24px;
-          padding:10px 0;
-          border-bottom:1px solid #efe3d6;
-        ">
-          ${monthlyIncomes.map((item) => `
-            <div style="
-              flex:1;
-              display:flex;
-              flex-direction:column;
-              align-items:center;
-              justify-content:flex-end;
-              height:100%;
-              min-width:0;
-            ">
-              <span style="
-                font-size:10px;
-                color:#8b7a6b;
-                margin-bottom:5px;
-                white-space:nowrap;
-              ">
-                ${item.income > 0 ? item.income.toLocaleString("ko-KR") : ""}
-              </span>
+            <label>\uC0C1\uC138 \uB0B4\uC6A9</label>
+            <input id="expenseTitle" type="text" placeholder="\uC608: \uB9C8\uD2B8 \uC7A5\uBCF4\uAE30, \uC544\uD30C\uD2B8 \uB300\uCD9C" required>
 
-              <div style="
-                width:100%;
-                max-width:28px;
-                height:${item.income > 0 ? Math.max(5, item.income / maxMonthlyIncome * 125) : 2}px;
-                background:#d7a445;
-                border-radius:6px 6px 0 0;
-              "></div>
+            <label>\uACB0\uC81C \uAE08\uC561</label>
+            <input id="expenseAmount" type="number" min="1" placeholder="\uC608: 85000" required>
 
-              <span style="font-size:11px; color:#7d6b5b; margin-top:8px;">
-                ${item.month}\uC6D4
-              </span>
-            </div>
-          `).join("")}
-        </div>
+            <label>\uACB0\uC81C\uC77C</label>
+            <input id="expenseDate" type="date" value="${defaultDate}" min="${monthStart}" max="${monthMax}" required>
+
+            <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
+            <input id="expenseMemo" type="text" placeholder="\uCD94\uAC00\uB85C \uAE30\uB85D\uD560 \uB0B4\uC6A9">
+
+            <button type="submit">\uC9C0\uCD9C \uC800\uC7A5\uD558\uAE30</button>
+          </form>
+        </details>
       </section>
 
       <section class="card">
-        <h2>\u{1F4C5} ${selectedYear}\uB144 \uC6D4\uBCC4 \uAC00\uACC4\uBD80</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          \uD655\uC778\uD558\uACE0 \uC2F6\uC740 \uB2EC\uC744 \uC120\uD0DD\uD574 \uC918.
-        </p>
+        <details class="budget-form-wrap">
+          <summary>\u2795 ${selectedMonth}\uC6D4 \uC218\uC785 \uAE30\uB85D\uD558\uAE30</summary>
+          <form id="incomeForm" class="budget-form">
+            <label>\uC218\uC785 \uC885\uB958</label>
+            <select id="incomeCategory" required>
+              <option value="">\uC218\uC785 \uC885\uB958 \uC120\uD0DD</option>
+              <option value="\uAE30\uD504\uD2F0\uCF58 \uD310\uB9E4">\uAE30\uD504\uD2F0\uCF58 \uD310\uB9E4</option>
+              <option value="\uC571\uD14C\uD06C">\uC571\uD14C\uD06C</option>
+              <option value="\uACF5\uBAA8\uC8FC">\uACF5\uBAA8\uC8FC</option>
+              <option value="\uAE30\uD0C0 \uC218\uC785">\uAE30\uD0C0 \uC218\uC785</option>
+            </select>
 
-        <div style="
-          display:grid;
-          grid-template-columns:repeat(3, 1fr);
-          gap:10px;
-          margin-top:16px;
-        ">
-          ${monthlyExpenses.map((item) => `
-            <button
-              type="button"
-              data-budget-month="${item.month}"
-              style="
-                padding:14px 8px;
-                border:1px solid #efe3d6;
-                border-radius:13px;
-                background:#fffaf3;
-                color:#6e4520;
-                text-align:center;
-              "
-            >
-              <strong>${item.month}\uC6D4</strong>
-              <div style="font-size:12px; margin-top:7px;">
-                \uC9C0\uCD9C ${item.spent.toLocaleString("ko-KR")}\uC6D0
-              </div>
-              <div style="font-size:11px; color:#8b7a6b; margin-top:4px;">
-                \uC794\uC561 ${item.remaining.toLocaleString("ko-KR")}\uC6D0
-              </div>
-            </button>
-          `).join("")}
-        </div>
+            <label>\uC0C1\uC138 \uB0B4\uC6A9</label>
+            <input id="incomeTitle" type="text" placeholder="\uC608: \uAE30\uD504\uD2F0\uCF58 \uD310\uB9E4, \uACF5\uBAA8\uC8FC \uC218\uC775" required>
+
+            <label>\uC218\uC785 \uAE08\uC561</label>
+            <input id="incomeAmount" type="number" min="1" placeholder="\uC608: 15000" required>
+
+            <label>\uC785\uAE08\uC77C</label>
+            <input id="incomeDate" type="date" value="${defaultDate}" min="${monthStart}" max="${monthMax}" required>
+
+            <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
+            <input id="incomeMemo" type="text" placeholder="\uCD94\uAC00\uB85C \uAE30\uB85D\uD560 \uB0B4\uC6A9">
+
+            <button type="submit">\uC218\uC785 \uC800\uC7A5\uD558\uAE30</button>
+          </form>
+        </details>
       </section>
 
       <section class="card">
-        <h2>\u{1F4B5} \uC218\uB2F9 \uB4F1\uB85D</h2>
-        <p>\uC544\uB3D9\uC218\uB2F9, \uBD80\uBAA8\uAE09\uC5EC, \uCD9C\uC0B0\uC9C0\uC6D0\uAE08 \uB4F1 \uC2E4\uC81C \uBC1B\uC744 \uC218\uB2F9\uC744 \uB4F1\uB85D\uD574 \uC918.</p>
+        <details class="budget-form-wrap">
+          <summary>\u{1F4B5} \uB4E4\uC5B4\uC62C \uC218\uB2F9 \uB4F1\uB85D (\uC544\uB3D9\uC218\uB2F9\xB7\uBD80\uBAA8\uAE09\uC5EC \uB4F1)</summary>
+          <form id="allowanceForm" class="budget-form">
+            <label>\uC218\uB2F9 \uC774\uB984</label>
+            <input id="allowanceTitle" type="text" placeholder="\uC608: \uC544\uB3D9\uC218\uB2F9" required>
 
-        <form id="incomeForm">
-          <label>\uC218\uB2F9 \uC774\uB984</label>
-          <input
-            id="incomeTitle"
-            type="text"
-            placeholder="\uC608: \uC544\uB3D9\uC218\uB2F9"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
+            <label>\uC608\uC815 \uAE08\uC561</label>
+            <input id="allowanceAmount" type="number" min="1" placeholder="\uC608: 300000" required>
 
-          <label>\uC608\uC815 \uAE08\uC561</label>
-          <input
-            id="incomeAmount"
-            type="number"
-            min="1"
-            placeholder="\uC608: 300000"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
+            <label>\uC785\uAE08 \uC608\uC815\uC77C</label>
+            <input id="allowanceDate" type="date" value="${defaultDate}" min="${monthStart}" max="${monthMax}" required>
 
-          <label>\uC785\uAE08 \uC608\uC815\uC77C</label>
-          <input
-            id="incomeExpectedDate"
-            type="date"
-            value="${todayString}"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
+            <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
+            <input id="allowanceMemo" type="text" placeholder="\uC608: \uB9E4\uC6D4 \uC9C0\uAE09">
 
-          <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
-          <input
-            id="incomeMemo"
-            type="text"
-            placeholder="\uC608: \uB9E4\uC6D4 \uC9C0\uAE09"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <button
-            type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
-          >
-            \uC218\uB2F9 \uB4F1\uB85D\uD558\uAE30
-          </button>
-        </form>
-      </section>
-
-      <section class="card">
-        <h2>\u23F3 \uC785\uAE08 \uB300\uAE30 \uC911\uC778 \uC218\uB2F9</h2>
-        ${pendingIncome.length ? pendingIncome.map((item) => `
-              <div style="padding:14px 0; border-bottom:1px solid #efe3d6;">
-                <strong>${esc(item.title)}</strong>
-                <p>${Number(item.amount).toLocaleString("ko-KR")}\uC6D0</p>
-                <p style="color:#8b7a6b; font-size:13px;">
-                  \uC785\uAE08 \uC608\uC815\uC77C: ${esc(item.expected_date || item.transaction_date)}
-                </p>
-                ${item.memo ? `<p style="color:#8b7a6b;">${esc(item.memo)}</p>` : ""}
-                <button
-                  type="button"
-                  data-receive-income="${esc(item.id)}"
-                  style="padding:9px 14px; border:0; border-radius:9px; background:#efe3d6; color:#6e4520;"
-                >
-                  \uC785\uAE08 \uC644\uB8CC
-                </button>
-              </div>
-            `).join("") : `<p style="color:#a8988a;">\uB4F1\uB85D\uB41C \uC785\uAE08 \uC608\uC815 \uC218\uB2F9\uC774 \uC5C6\uC5B4.</p>`}
-      </section>
-
-      <section class="card">
-        <h2>\u2705 \uC785\uAE08 \uC644\uB8CC\uB41C \uC218\uB2F9</h2>
-        ${receivedIncome.length ? receivedIncome.map((item) => `
-              <div style="padding:12px 0; border-bottom:1px solid #efe3d6;">
-                <strong>${esc(item.title)}</strong>
-                <p>+${Number(item.amount).toLocaleString("ko-KR")}\uC6D0</p>
-                <p style="color:#8b7a6b; font-size:13px;">
-                  \uC2E4\uC81C \uC785\uAE08\uC77C: ${esc(item.received_date || item.transaction_date)}
-                </p>
-              </div>
-            `).join("") : `<p style="color:#a8988a;">\uC544\uC9C1 \uC785\uAE08 \uC644\uB8CC\uB41C \uC218\uB2F9\uC774 \uC5C6\uC5B4.</p>`}
+            <button type="submit">\uC218\uB2F9 \uB4F1\uB85D\uD558\uAE30</button>
+          </form>
+        </details>
       </section>
     </main>
   `;
   document.querySelector("#budgetBack").onclick = renderHome;
   document.querySelectorAll("[data-budget-month]").forEach((button) => {
-    button.onclick = () => {
-      const month = Number(button.dataset.budgetMonth);
-      openBudgetMonth(month);
+    button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+  const deleteRow = async (type, id) => {
+    if (!confirm(type === "expense" ? "\uC774 \uC9C0\uCD9C \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD560\uAE4C? \uC0AD\uC81C\uD558\uBA74 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC5B4." : "\uC774 \uC218\uC785 \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD560\uAE4C? \uC0AD\uC81C\uD558\uBA74 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC5B4.")) return;
+    const { error } = await supabase.from("budget_transactions").delete().eq("id", id).eq("family_id", currentFamilyId).eq("type", type);
+    if (error) {
+      alert("\uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
+      return;
+    }
+    alert("\uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD588\uC5B4.");
+    openBudget(selectedMonth);
+  };
+  document.querySelectorAll("[data-delete-expense]").forEach((button) => {
+    button.onclick = () => deleteRow("expense", button.dataset.deleteExpense);
+  });
+  document.querySelectorAll("[data-delete-income]").forEach((button) => {
+    button.onclick = () => deleteRow("income", button.dataset.deleteIncome);
+  });
+  document.querySelectorAll("[data-receive-income]").forEach((button) => {
+    button.onclick = async () => {
+      if (!confirm("\uC774 \uC218\uB2F9\uC774 \uC2E4\uC81C\uB85C \uC785\uAE08\uB410\uC5B4?")) return;
+      const { error } = await supabase.from("budget_transactions").update({
+        is_received: true,
+        received_date: todayString,
+        transaction_date: todayString
+      }).eq("id", button.dataset.receiveIncome).eq("family_id", currentFamilyId);
+      if (error) {
+        alert("\uC785\uAE08 \uC644\uB8CC \uCC98\uB9AC\uC5D0 \uC2E4\uD328\uD588\uC5B4\uC694: " + error.message);
+        return;
+      }
+      alert("\uC785\uAE08 \uC644\uB8CC! \uC774\uBC88 \uB2EC \uC218\uC785\uC5D0 \uBC18\uC601\uD588\uC5B4.");
+      openBudget(selectedMonth);
     };
   });
+  document.querySelector("#expenseForm").onsubmit = async (event) => {
+    event.preventDefault();
+    const category = document.querySelector("#expenseCategory").value;
+    const title = document.querySelector("#expenseTitle").value.trim();
+    const amount = Number(document.querySelector("#expenseAmount").value);
+    const transactionDate = document.querySelector("#expenseDate").value;
+    const memo = document.querySelector("#expenseMemo").value.trim();
+    if (!category || !title || amount <= 0 || !transactionDate) {
+      alert("\uC9C0\uCD9C \uD56D\uBAA9, \uB0B4\uC6A9, \uAE08\uC561, \uACB0\uC81C\uC77C\uC744 \uD655\uC778\uD574 \uC918.");
+      return;
+    }
+    if (transactionDate < monthStart || transactionDate > monthMax) {
+      alert(`${selectedMonth}\uC6D4\uC5D0 \uD574\uB2F9\uD558\uB294 \uACB0\uC81C\uC77C\uC744 \uC785\uB825\uD574 \uC918.`);
+      return;
+    }
+    const { error } = await supabase.from("budget_transactions").insert({
+      family_id: currentFamilyId,
+      type: "expense",
+      category,
+      title,
+      amount,
+      transaction_date: transactionDate,
+      is_received: true,
+      memo: memo || null
+    });
+    if (error) {
+      alert("\uC9C0\uCD9C\uC744 \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
+      return;
+    }
+    alert("\uC9C0\uCD9C\uC774 \uC800\uC7A5\uB410\uC5B4!");
+    openBudget(selectedMonth);
+  };
   document.querySelector("#incomeForm").onsubmit = async (event) => {
     event.preventDefault();
+    const category = document.querySelector("#incomeCategory").value;
     const title = document.querySelector("#incomeTitle").value.trim();
     const amount = Number(document.querySelector("#incomeAmount").value);
-    const expectedDate = document.querySelector("#incomeExpectedDate").value;
+    const transactionDate = document.querySelector("#incomeDate").value;
     const memo = document.querySelector("#incomeMemo").value.trim();
+    if (!category || !title || amount <= 0 || !transactionDate) {
+      alert("\uC218\uC785 \uC885\uB958, \uB0B4\uC6A9, \uAE08\uC561, \uC785\uAE08\uC77C\uC744 \uD655\uC778\uD574 \uC918.");
+      return;
+    }
+    if (transactionDate < monthStart || transactionDate > monthMax) {
+      alert(`${selectedMonth}\uC6D4\uC5D0 \uD574\uB2F9\uD558\uB294 \uC785\uAE08\uC77C\uC744 \uC785\uB825\uD574 \uC918.`);
+      return;
+    }
+    const { error } = await supabase.from("budget_transactions").insert({
+      family_id: currentFamilyId,
+      type: "income",
+      category,
+      title,
+      amount,
+      transaction_date: transactionDate,
+      is_received: true,
+      received_date: transactionDate,
+      memo: memo || null
+    });
+    if (error) {
+      alert("\uC218\uC785\uC744 \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
+      return;
+    }
+    alert("\uC218\uC785\uC774 \uC800\uC7A5\uB410\uC5B4!");
+    openBudget(selectedMonth);
+  };
+  document.querySelector("#allowanceForm").onsubmit = async (event) => {
+    event.preventDefault();
+    const title = document.querySelector("#allowanceTitle").value.trim();
+    const amount = Number(document.querySelector("#allowanceAmount").value);
+    const expectedDate = document.querySelector("#allowanceDate").value;
+    const memo = document.querySelector("#allowanceMemo").value.trim();
     if (!title || amount <= 0 || !expectedDate) {
       alert("\uC218\uB2F9 \uC774\uB984, \uAE08\uC561, \uC785\uAE08 \uC608\uC815\uC77C\uC744 \uD655\uC778\uD574 \uC918.");
+      return;
+    }
+    if (expectedDate < monthStart || expectedDate > monthMax) {
+      alert(`${selectedMonth}\uC6D4\uC5D0 \uD574\uB2F9\uD558\uB294 \uC785\uAE08 \uC608\uC815\uC77C\uC744 \uC785\uB825\uD574 \uC918.`);
       return;
     }
     const { error } = await supabase.from("budget_transactions").insert({
@@ -2038,407 +2139,7 @@ async function openBudget() {
       return;
     }
     alert("\uC218\uB2F9\uC744 \uB4F1\uB85D\uD588\uC5B4!");
-    openBudget();
-  };
-  document.querySelectorAll("[data-receive-income]").forEach((button) => {
-    button.onclick = async () => {
-      const incomeId = button.dataset.receiveIncome;
-      if (!confirm("\uC774 \uC218\uB2F9\uC774 \uC2E4\uC81C\uB85C \uC785\uAE08\uB410\uC5B4?")) return;
-      const { error } = await supabase.from("budget_transactions").update({
-        is_received: true,
-        received_date: todayString,
-        transaction_date: todayString
-      }).eq("id", incomeId).eq("family_id", currentFamilyId);
-      if (error) {
-        alert("\uC785\uAE08 \uC644\uB8CC \uCC98\uB9AC\uC5D0 \uC2E4\uD328\uD588\uC5B4\uC694: " + error.message);
-        return;
-      }
-      alert("\uC785\uAE08 \uC644\uB8CC! \uD604\uC7AC \uC794\uC561\uC5D0 \uBC18\uC601\uD588\uC5B4.");
-      openBudget();
-    };
-  });
-}
-async function openBudgetMonth(month) {
-  if (!currentFamilyId) {
-    alert("\uAC00\uC871 \uACF5\uAC04\uC744 \uD655\uC778\uD560 \uC218 \uC5C6\uC5B4\uC694.");
-    return;
-  }
-  const { data: settings, error: settingsError } = await supabase.from("budget_settings").select("*").eq("family_id", currentFamilyId).maybeSingle();
-  if (settingsError) {
-    alert("\uC608\uC0B0\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + settingsError.message);
-    return;
-  }
-  const year = Number(settings?.budget_year ?? 2027);
-  const monthlyBudget = Number(settings?.monthly_budget ?? 2132e3);
-  const monthString = String(month).padStart(2, "0");
-  const startDate = `${year}-${monthString}-01`;
-  const endDate = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
-  const { data: expenses, error } = await supabase.from("budget_transactions").select("*").eq("family_id", currentFamilyId).eq("type", "expense").gte("transaction_date", startDate).lt("transaction_date", endDate).order("transaction_date", { ascending: false });
-  if (error) {
-    alert("\uC6D4\uBCC4 \uC9C0\uCD9C\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
-    return;
-  }
-  const { data: incomes, error: incomeError } = await supabase.from("budget_transactions").select("*").eq("family_id", currentFamilyId).eq("type", "income").eq("is_received", true).gte("transaction_date", startDate).lt("transaction_date", endDate).order("transaction_date", { ascending: false });
-  if (incomeError) {
-    alert("\uC6D4\uBCC4 \uC218\uC785\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + incomeError.message);
-    return;
-  }
-  const totalExpense = (expenses || []).reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-  const totalIncome = (incomes || []).reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-  const remaining = monthlyBudget - totalExpense;
-  const categoryExpenses = {};
-  (expenses || []).forEach((item) => {
-    categoryExpenses[item.category] = (categoryExpenses[item.category] || 0) + Number(item.amount);
-  });
-  const categoryExpenseList = Object.entries(categoryExpenses).sort((a, b) => b[1] - a[1]);
-  app.innerHTML = `
-    <main class="shell">
-      ${appHeader("budget")}
-      <button class="back-button" id="monthBack">\u2190 \uAC00\uACC4\uBD80\uB85C</button>
-
-      <header class="page-header">
-        <div class="eyebrow">JEONG FAMILY BUDGET</div>
-        <h1>\u{1F4C5} ${year}\uB144 ${month}\uC6D4</h1>
-        <p>\uC6B0\uB9AC \uAC00\uC871\uC758 \uC6D4\uBCC4 \uC0B4\uB9BC \uAE30\uB85D</p>
-      </header>
-
-            <section class="card">
-        <h2>\uC774\uBC88 \uB2EC \uC608\uC0B0</h2>
-        <h1>${monthlyBudget.toLocaleString("ko-KR")}\uC6D0</h1>
-        <p>\uC6D4 \uAE30\uBCF8 \uC608\uC0B0</p>
-      </section>
-
-      <section class="card">
-        <h2>\u{1F4B0} \uC774\uBC88 \uB2EC \uC2E4\uC81C \uC218\uC785</h2>
-        <h1 style="color:#4f8a62;">
-          +${totalIncome.toLocaleString("ko-KR")}\uC6D0
-        </h1>
-        <p style="color:#8b7a6b; font-size:13px;">
-          \uC2E4\uC81C \uC785\uAE08\uB41C \uC218\uC785 \uD569\uACC4
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>\u{1F4B8} \uC774\uBC88 \uB2EC \uC2E4\uC81C \uC9C0\uCD9C</h2>
-        <h1>${totalExpense.toLocaleString("ko-KR")}\uC6D0</h1>
-        <p>\uB0A8\uC740 \uC608\uC0B0</p>
-        <h2 style="color:${remaining < 0 ? "#c0543f" : "#6e4520"};">
-          ${remaining.toLocaleString("ko-KR")}\uC6D0
-        </h2>
-        ${remaining < 0 ? `<p style="color:#c0543f;">\uC774\uBC88 \uB2EC \uC608\uC0B0\uC744 \uCD08\uACFC\uD588\uC5B4.</p>` : ""}
-      </section>
-
-      <section class="card">
-        <h2>\u2795 \uC9C0\uCD9C \uC785\uB825</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          \uC774 \uB2EC\uC5D0 \uC2E4\uC81C\uB85C \uACB0\uC81C\uD55C \uC9C0\uCD9C\uC744 \uAE30\uB85D\uD574 \uC918.
-        </p>
-
-        <form id="expenseForm">
-          <label>\uC9C0\uCD9C \uD56D\uBAA9</label>
-          <select
-            id="expenseCategory"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px; background:white;"
-          >
-            <option value="">\uD56D\uBAA9 \uC120\uD0DD</option>
-            <option value="\uC8FC\uAC70\uBE44">\uC8FC\uAC70\uBE44</option>
-            <option value="\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4">\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4</option>
-            <option value="\uBCF4\uD5D8\uB8CC">\uBCF4\uD5D8\uB8CC</option>
-            <option value="\uD1B5\uC2E0\uBE44">\uD1B5\uC2E0\uBE44</option>
-            <option value="\uCCAD\uC57D\uC800\uCD95">\uCCAD\uC57D\uC800\uCD95</option>
-            <option value="\uC2DD\uBE44\xB7\uC0DD\uD544\uD488">\uC2DD\uBE44\xB7\uC0DD\uD544\uD488</option>
-            <option value="OTT">OTT</option>
-            <option value="\uBCF4\uC721\uB8CC">\uBCF4\uC721\uB8CC</option>
-            <option value="\uC5B4\uB9B0\uC774\uC9D1 \uCD94\uAC00\uB0A9\uBD80">\uC5B4\uB9B0\uC774\uC9D1 \uCD94\uAC00\uB0A9\uBD80</option>
-            <option value="\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488">\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488</option>
-            <option value="\uBE44\uC0C1\uAE08 \uC0AC\uC6A9">\uBE44\uC0C1\uAE08 \uC0AC\uC6A9</option>
-            <option value="\uAE30\uD0C0">\uAE30\uD0C0</option>
-          </select>
-
-          <label>\uC0C1\uC138 \uB0B4\uC6A9</label>
-          <input
-            id="expenseTitle"
-            type="text"
-            placeholder="\uC608: \uB9C8\uD2B8 \uC7A5\uBCF4\uAE30, \uC544\uD30C\uD2B8 \uB300\uCD9C"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>\uACB0\uC81C \uAE08\uC561</label>
-          <input
-            id="expenseAmount"
-            type="number"
-            min="1"
-            placeholder="\uC608: 85000"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>\uACB0\uC81C\uC77C</label>
-          <input
-            id="expenseDate"
-            type="date"
-            value="${startDate}"
-            min="${startDate}"
-            max="${endDate === `${year + 1}-01-01` ? `${year}-12-31` : `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`}"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
-          <input
-            id="expenseMemo"
-            type="text"
-            placeholder="\uCD94\uAC00\uB85C \uAE30\uB85D\uD560 \uB0B4\uC6A9"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <button
-            type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
-          >
-            \uC9C0\uCD9C \uC800\uC7A5\uD558\uAE30
-          </button>
-        </form>
-      </section>
-
-      <section class="card">
-        <h2>\u{1F4B0} \uC218\uC785 \uC785\uB825</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          \uC2E4\uC81C\uB85C \uC785\uAE08\uB41C \uBD80\uC218\uC785\uC744 \uAE30\uB85D\uD574 \uC918.
-        </p>
-
-        <form id="incomeForm">
-          <label>\uC218\uC785 \uC885\uB958</label>
-          <select
-            id="incomeCategory"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px; background:white;"
-          >
-            <option value="">\uC218\uC785 \uC885\uB958 \uC120\uD0DD</option>
-            <option value="\uAE30\uD504\uD2F0\uCF58 \uD310\uB9E4">\uAE30\uD504\uD2F0\uCF58 \uD310\uB9E4</option>
-            <option value="\uC571\uD14C\uD06C">\uC571\uD14C\uD06C</option>
-            <option value="\uACF5\uBAA8\uC8FC">\uACF5\uBAA8\uC8FC</option>
-            <option value="\uAE30\uD0C0 \uC218\uC785">\uAE30\uD0C0 \uC218\uC785</option>
-          </select>
-
-          <label>\uC0C1\uC138 \uB0B4\uC6A9</label>
-          <input
-            id="incomeTitle"
-            type="text"
-            placeholder="\uC608: \uAE30\uD504\uD2F0\uCF58 \uD310\uB9E4, \uACF5\uBAA8\uC8FC \uC218\uC775"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>\uC218\uC785 \uAE08\uC561</label>
-          <input
-            id="incomeAmount"
-            type="number"
-            min="1"
-            placeholder="\uC608: 15000"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>\uC785\uAE08\uC77C</label>
-          <input
-            id="incomeDate"
-            type="date"
-            value="${startDate}"
-            min="${startDate}"
-            max="${endDate === `${year + 1}-01-01` ? `${year}-12-31` : `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`}"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>\uBA54\uBAA8 (\uC120\uD0DD)</label>
-          <input
-            id="incomeMemo"
-            type="text"
-            placeholder="\uCD94\uAC00\uB85C \uAE30\uB85D\uD560 \uB0B4\uC6A9"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <button
-            type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
-          >
-            \uC218\uC785 \uC800\uC7A5\uD558\uAE30
-          </button>
-        </form>
-      </section>
-
-      <section class="card">
-        <h2>\u{1F4B0} ${month}\uC6D4 \uC218\uC785 \uB0B4\uC5ED</h2>
-
-        ${incomes && incomes.length ? incomes.map((item) => `
-              <div style="padding:13px 0; border-bottom:1px solid #efe3d6;">
-                <div style="display:flex; justify-content:space-between; gap:10px;">
-                  <strong>${esc(item.title)}</strong>
-                  <strong style="color:#4f8a62;">
-                    +${Number(item.amount).toLocaleString("ko-KR")}\uC6D0
-                  </strong>
-                </div>
-                <p style="font-size:13px; color:#8b7a6b; margin:6px 0 0;">
-                  ${esc(item.category)} \xB7 ${esc(item.transaction_date)}
-                </p>
-                ${item.memo ? `<p style="font-size:13px; color:#8b7a6b;">${esc(item.memo)}</p>` : ""}
-              </div>
-                <button
-                  type="button"
-                  data-delete-income="${esc(item.id)}"
-                  style="margin-top:8px; padding:7px 12px; border:1px solid #efe3d6; border-radius:8px; background:white; color:#b95c45;"
-                >
-                  \uC0AD\uC81C
-                </button>
-            `).join("") : `<p style="color:#a8988a;">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4.</p>`}
-      </section>
-
-      <section class="card">
-        <h2>\u{1F4CA} \uD56D\uBAA9\uBCC4 \uC9C0\uCD9C \uD569\uACC4</h2>
-        ${categoryExpenseList.length ? categoryExpenseList.map(([category, amount]) => `
-              <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-                padding:12px 0;
-                border-bottom:1px solid #efe3d6;
-                gap:10px;
-              ">
-                <span>${esc(category)}</span>
-                <strong>${amount.toLocaleString("ko-KR")}\uC6D0</strong>
-              </div>
-            `).join("") : `<p style="color:#a8988a;">\uC544\uC9C1 \uC9C0\uCD9C \uB0B4\uC5ED\uC774 \uC5C6\uC5B4.</p>`}
-      </section>
-
-      <section class="card">
-        <h2>\u{1F9FE} ${month}\uC6D4 \uC9C0\uCD9C \uB0B4\uC5ED</h2>
-
-               ${expenses && expenses.length ? expenses.map((item) => `
-              <div style="padding:13px 0; border-bottom:1px solid #efe3d6;">
-                <div style="display:flex; justify-content:space-between; gap:10px;">
-                  <strong>${esc(item.title)}</strong>
-                  <strong>${Number(item.amount).toLocaleString("ko-KR")}\uC6D0</strong>
-                </div>
-                <p style="font-size:13px; color:#8b7a6b; margin:6px 0 0;">
-                  ${esc(item.category)} \xB7 ${esc(item.transaction_date)}
-                </p>
-                ${item.memo ? `<p style="font-size:13px; color:#8b7a6b;">${esc(item.memo)}</p>` : ""}
-                <button
-                  type="button"
-                  data-delete-expense="${esc(item.id)}"
-                  style="margin-top:8px; padding:7px 12px; border:1px solid #efe3d6; border-radius:8px; background:white; color:#b95c45;"
-                >
-                  \uC0AD\uC81C
-                </button>
-              </div>
-            `).join("") : `<p style="color:#a8988a;">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4. \uC774 \uB2EC\uC758 \uC608\uC0B0\uC740 ${monthlyBudget.toLocaleString("ko-KR")}\uC6D0\uC774\uC57C.</p>`}
-      </section>
-    </main>
-  `;
-  document.querySelector("#monthBack").onclick = openBudget;
-  document.querySelectorAll("[data-delete-expense]").forEach((button) => {
-    button.onclick = async () => {
-      const expenseId = button.dataset.deleteExpense;
-      if (!confirm("\uC774 \uC9C0\uCD9C \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD560\uAE4C? \uC0AD\uC81C\uD558\uBA74 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC5B4.")) {
-        return;
-      }
-      const { error: deleteError } = await supabase.from("budget_transactions").delete().eq("id", expenseId).eq("family_id", currentFamilyId).eq("type", "expense");
-      if (deleteError) {
-        alert("\uC9C0\uCD9C\uC744 \uC0AD\uC81C\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + deleteError.message);
-        return;
-      }
-      alert("\uC9C0\uCD9C \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD588\uC5B4.");
-      openBudgetMonth(month);
-    };
-  });
-  document.querySelectorAll("[data-delete-income]").forEach((button) => {
-    button.onclick = async () => {
-      const incomeId = button.dataset.deleteIncome;
-      if (!confirm("\uC774 \uC218\uC785 \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD560\uAE4C? \uC0AD\uC81C\uD558\uBA74 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC5B4.")) {
-        return;
-      }
-      const { error: deleteError } = await supabase.from("budget_transactions").delete().eq("id", incomeId).eq("family_id", currentFamilyId).eq("type", "income");
-      if (deleteError) {
-        alert("\uC218\uC785\uC744 \uC0AD\uC81C\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + deleteError.message);
-        return;
-      }
-      alert("\uC218\uC785 \uB0B4\uC5ED\uC744 \uC0AD\uC81C\uD588\uC5B4.");
-      openBudgetMonth(month);
-    };
-  });
-  document.querySelector("#incomeForm").onsubmit = async (event) => {
-    event.preventDefault();
-    const category = document.querySelector("#incomeCategory").value;
-    const title = document.querySelector("#incomeTitle").value.trim();
-    const amount = Number(document.querySelector("#incomeAmount").value);
-    const transactionDate = document.querySelector("#incomeDate").value;
-    const memo = document.querySelector("#incomeMemo").value.trim();
-    if (!category || !title || amount <= 0 || !transactionDate) {
-      alert("\uC218\uC785 \uC885\uB958, \uB0B4\uC6A9, \uAE08\uC561, \uC785\uAE08\uC77C\uC744 \uD655\uC778\uD574 \uC918.");
-      return;
-    }
-    if (transactionDate < startDate || transactionDate >= endDate) {
-      alert("\uC120\uD0DD\uD55C \uB2EC\uC5D0 \uD574\uB2F9\uD558\uB294 \uC785\uAE08\uC77C\uC744 \uC785\uB825\uD574 \uC918.");
-      return;
-    }
-    const { error: insertError } = await supabase.from("budget_transactions").insert({
-      family_id: currentFamilyId,
-      type: "income",
-      category,
-      title,
-      amount,
-      transaction_date: transactionDate,
-      is_received: true,
-      received_date: transactionDate,
-      memo: memo || null
-    });
-    if (insertError) {
-      alert("\uC218\uC785\uC744 \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + insertError.message);
-      return;
-    }
-    alert("\uC218\uC785\uC774 \uC800\uC7A5\uB410\uC5B4!");
-    openBudgetMonth(month);
-  };
-  document.querySelector("#expenseForm").onsubmit = async (event) => {
-    event.preventDefault();
-    const category = document.querySelector("#expenseCategory").value;
-    const title = document.querySelector("#expenseTitle").value.trim();
-    const amount = Number(document.querySelector("#expenseAmount").value);
-    const transactionDate = document.querySelector("#expenseDate").value;
-    const memo = document.querySelector("#expenseMemo").value.trim();
-    if (!category || !title || amount <= 0 || !transactionDate) {
-      alert("\uC9C0\uCD9C \uD56D\uBAA9, \uB0B4\uC6A9, \uAE08\uC561, \uACB0\uC81C\uC77C\uC744 \uD655\uC778\uD574 \uC918.");
-      return;
-    }
-    if (transactionDate < startDate || transactionDate >= endDate) {
-      alert("\uC120\uD0DD\uD55C \uB2EC\uC5D0 \uD574\uB2F9\uD558\uB294 \uACB0\uC81C\uC77C\uC744 \uC785\uB825\uD574 \uC918.");
-      return;
-    }
-    const { error: insertError } = await supabase.from("budget_transactions").insert({
-      family_id: currentFamilyId,
-      type: "expense",
-      category,
-      title,
-      amount,
-      transaction_date: transactionDate,
-      is_received: true,
-      memo: memo || null
-    });
-    if (insertError) {
-      alert("\uC9C0\uCD9C\uC744 \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + insertError.message);
-      return;
-    }
-    alert("\uC9C0\uCD9C\uC774 \uC800\uC7A5\uB410\uC5B4!");
-    openBudgetMonth(month);
+    openBudget(selectedMonth);
   };
 }
 async function openCardsMembership() {

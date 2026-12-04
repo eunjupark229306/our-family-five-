@@ -1200,16 +1200,246 @@ form {
   overflow-wrap: anywhere;
 }
 
-/* 가계부 월별 카드: 인라인 스타일을 이겨서 390px에서도 넘지 않게 */
-.card button[data-budget-month] {
-  min-width: 0;
-  padding: 12px 5px !important;
+/* 가계부 1~12월 선택 바: 390px 화면에서도 두 줄로 또박또박 */
+.budget-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 16px;
 }
 
-.card button[data-budget-month] > div {
-  font-size: 11px !important;
-  line-height: 1.35;
+.budget-month {
+  min-width: 0;
+  padding: 9px 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.budget-month.on {
+  background: var(--brown);
+  border-color: var(--brown);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(138, 90, 43, 0.22);
+}
+
+.budget-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+
+.budget-amount {
+  font-size: 26px !important;
+  margin: 2px 0 0;
+}
+
+.budget-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #efe3d6;
+  overflow: hidden;
+  margin: 12px 0 6px;
+}
+
+.budget-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brown);
+}
+
+.budget-bar.over > i {
+  background: #c0543f;
+}
+
+.budget-usage {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.budget-figures {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.budget-figures > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.budget-figures span {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.budget-figures strong {
+  font-size: 15px;
+  color: var(--brown-d);
+}
+
+.budget-over {
+  margin-top: 10px;
+  color: #c0543f;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.budget-year {
+  padding: 12px 16px;
+}
+
+.budget-year-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.budget-year-row span {
+  display: block;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.budget-year-row strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 15.5px;
+  color: var(--brown-d);
+}
+
+.budget-income {
+  color: var(--green) !important;
+}
+
+.budget-expense {
+  color: #c0543f !important;
+}
+
+.budget-remaining {
+  color: var(--brown-d);
+}
+
+.budget-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.budget-item:first-of-type {
+  border-top: 0;
+}
+
+.budget-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.budget-item-main strong {
+  font-size: 14px;
+}
+
+.budget-item-main p {
+  margin: 3px 0 0;
+  color: var(--ink-3);
+  font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.budget-item-side {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.budget-item-side strong {
+  display: block;
+  font-size: 14px;
+}
+
+.budget-del,
+.budget-receive {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #b95c45;
+  font-size: 11.5px;
+}
+
+.budget-receive {
+  color: var(--brown-d);
+  background: var(--card-2);
+}
+
+.budget-category {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13.5px;
+}
+
+.budget-category:first-of-type {
+  border-top: 0;
+}
+
+.budget-empty {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.budget-form-wrap summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--brown-d);
+  font-size: 14px;
+}
+
+.budget-form {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.budget-form label {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.budget-form input,
+.budget-form select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+
+.budget-form button[type="submit"] {
+  margin-top: 12px;
+  width: 100%;
+  padding: 13px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brown);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 800;
 }
 
 .shell .card > h2:first-child {

@@ -1804,7 +1804,53 @@ async function openHouseholdManagement() {
 
 
 
-async function openBudget() {
+// ===== 가계부: 한 달 예산(207만 원) 기준 + 1~12월 월별 확인 =====
+const BUDGET_MONTHLY_FALLBACK = 2070000;
+const BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+
+function budgetMonthRange(year, month) {
+  const start = `${year}-${String(month).padStart(2, "0")}-01`;
+  const end = month === 12
+    ? `${year + 1}-01-01`
+    : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  return { start, end };
+}
+
+function budgetMonthEnd(year, month) {
+  const lastDay = new Date(year, month, 0).getDate();
+  return `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+}
+
+function budgetWon(value) {
+  return `${Number(value || 0).toLocaleString("ko-KR")}원`;
+}
+
+function budgetMonthBar(year, selectedMonth) {
+  return `
+    <div class="budget-months" role="tablist" aria-label="${year}년 월 선택">
+      ${BUDGET_MONTHS.map(month => `
+        <button type="button" role="tab" class="budget-month${month === selectedMonth ? " on" : ""}"
+          data-budget-month="${month}" aria-selected="${month === selectedMonth}">${month}월</button>
+      `).join("")}
+    </div>`;
+}
+
+function budgetItemRow(item) {
+  const isIncome = item.type === "income";
+  return `
+    <div class="budget-item">
+      <div class="budget-item-main">
+        <strong>${esc(item.title)}</strong>
+        <p>${esc(item.category)} · ${esc(item.transaction_date)}${isIncome ? (item.is_received ? " · 입금됨" : " · 예정") : ""}${item.memo ? ` · ${esc(item.memo)}` : ""}</p>
+      </div>
+      <div class="budget-item-side">
+        <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
+        <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">삭제</button>
+      </div>
+    </div>`;
+}
+
+async function openBudget(monthParam) {
   if (!currentFamilyId) {
     alert("가족 공간을 확인할 수 없어요.");
     return;
@@ -1828,10 +1874,48 @@ async function openBudget() {
     return;
   }
 
+  const now = new Date();
+  const year = now.getFullYear();
+  const monthlyBudget = Number(settings?.monthly_budget ?? BUDGET_MONTHLY_FALLBACK) || BUDGET_MONTHLY_FALLBACK;
+  const requestedMonth = Number(monthParam);
+  const selectedMonth = Number.isFinite(requestedMonth) && requestedMonth >= 1 && requestedMonth <= 12
+    ? Math.round(requestedMonth)
+    : now.getMonth() + 1;
+
+  // 설정 행이 아직 없으면 한 달 예산(207만 원)·초기잔액 0으로 한 번만 만들어 둔다.
+  if (!settings) {
+    try {
+      const { error: upsertError } = await supabase
+        .from("budget_settings")
+        .upsert({
+          family_id: currentFamilyId,
+          budget_year: year,
+          monthly_budget: monthlyBudget,
+          initial_balance: 0
+        }, { onConflict: "family_id" });
+
+      // family_id 고유 제약이 없는 표라면 upsert가 막히니 새 줄로 넣어 본다.
+      if (upsertError) {
+        await supabase
+          .from("budget_settings")
+          .insert({
+            family_id: currentFamilyId,
+            budget_year: year,
+            monthly_budget: monthlyBudget,
+            initial_balance: 0
+          });
+      }
+    } catch (error) {
+      // 설정 행이 없어도 화면은 기본 한 달 예산으로 그대로 동작한다.
+    }
+  }
+
   const { data: transactions, error: transactionError } = await supabase
     .from("budget_transactions")
     .select("*")
     .eq("family_id", currentFamilyId)
+    .gte("transaction_date", `${year}-01-01`)
+    .lt("transaction_date", `${year + 1}-01-01`)
     .order("transaction_date", { ascending: false });
 
   if (transactionError) {
@@ -1839,149 +1923,45 @@ async function openBudget() {
     return;
   }
 
-  const initialBalance = Number(settings?.initial_balance ?? 20144000);
+  const rows = transactions || [];
+  const { start: monthStart, end: monthEnd } = budgetMonthRange(year, selectedMonth);
+  const monthMax = budgetMonthEnd(year, selectedMonth);
+  const inMonth = item => item.transaction_date >= monthStart && item.transaction_date < monthEnd;
 
-  const income = (transactions || [])
+  const monthRows = rows.filter(inMonth);
+  const monthExpenses = monthRows.filter(item => item.type === "expense");
+  const monthIncomes = monthRows.filter(item => item.type === "income" && item.is_received);
+  const monthExpense = monthExpenses.reduce((sum, item) => sum + Number(item.amount), 0);
+  const monthIncome = monthIncomes.reduce((sum, item) => sum + Number(item.amount), 0);
+  const remaining = monthlyBudget - monthExpense;
+  const usedPercent = monthlyBudget > 0
+    ? Math.min(100, Math.round((monthExpense / monthlyBudget) * 100))
+    : (monthExpense > 0 ? 100 : 0);
+
+  const yearExpense = rows
+    .filter(item => item.type === "expense")
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const yearIncome = rows
     .filter(item => item.type === "income" && item.is_received)
     .reduce((sum, item) => sum + Number(item.amount), 0);
 
-  const expense = (transactions || [])
-    .filter(item => item.type === "expense")
-    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const pendingIncomes = rows.filter(item => item.type === "income" && !item.is_received);
 
-  const balance = initialBalance + income - expense;
+  const categoryTotals = {};
+  monthExpenses.forEach(item => {
+    categoryTotals[item.category] = (categoryTotals[item.category] || 0) + Number(item.amount);
+  });
+  const categoryList = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
 
-  const today = new Date();
   const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0")
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
   ].join("-");
+  const defaultDate = selectedMonth === now.getMonth() + 1 && year === now.getFullYear()
+    ? todayString
+    : monthStart;
 
-  const pendingIncome = (transactions || []).filter(
-    item => item.type === "income" && !item.is_received
-  );
-
-  const receivedIncome = (transactions || []).filter(
-    item => item.type === "income" && item.is_received
-  );
-    const selectedYear = Number(settings?.budget_year ?? 2027);
-  const monthlyBudget = Number(settings?.monthly_budget ?? 2132000);
-
-  const monthlyExpenses = Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const monthString = String(month).padStart(2, "0");
-
-    const startDate = `${selectedYear}-${monthString}-01`;
-    const endDate = month === 12
-      ? `${selectedYear + 1}-01-01`
-      : `${selectedYear}-${String(month + 1).padStart(2, "0")}-01`;
-
-    const spent = (transactions || [])
-      .filter(item =>
-        item.type === "expense" &&
-        item.transaction_date >= startDate &&
-        item.transaction_date < endDate
-      )
-      .reduce((sum, item) => sum + Number(item.amount), 0);
-
-    return {
-      month,
-      spent,
-      remaining: monthlyBudget - spent
-    };
-  });
-
-    const annualIncomes = (transactions || []).filter(item =>
-    item.type === "income" &&
-    item.is_received &&
-    item.transaction_date >= `${selectedYear}-01-01` &&
-    item.transaction_date < `${selectedYear + 1}-01-01`
-  );
-
-  const annualIncomeTotal = annualIncomes.reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-
-  const incomeByCategory = {
-    "기프티콘 판매": 0,
-    "앱테크": 0,
-    "공모주": 0,
-    "기타 수입": 0
-  };
-
-  annualIncomes.forEach(item => {
-    if (incomeByCategory[item.category] !== undefined) {
-      incomeByCategory[item.category] += Number(item.amount);
-    }
-  });
-  const annualExpenses = (transactions || []).filter(item =>
-    item.type === "expense" &&
-    item.transaction_date >= `${selectedYear}-01-01` &&
-    item.transaction_date < `${selectedYear + 1}-01-01`
-  );
-
-  const annualExpenseTotal = annualExpenses.reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-
-  const expenseByCategory = {};
-
-  annualExpenses.forEach(item => {
-    expenseByCategory[item.category] =
-      (expenseByCategory[item.category] || 0) + Number(item.amount);
-  });
-
-  const annualExpenseList = Object.entries(expenseByCategory)
-    .sort((a, b) => b[1] - a[1]);
-    const monthlyIncomes = Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const monthString = String(month).padStart(2, "0");
-
-    const startDate = `${selectedYear}-${monthString}-01`;
-    const endDate = month === 12
-      ? `${selectedYear + 1}-01-01`
-      : `${selectedYear}-${String(month + 1).padStart(2, "0")}-01`;
-
-    const income = annualIncomes
-      .filter(item =>
-        item.transaction_date >= startDate &&
-        item.transaction_date < endDate
-      )
-      .reduce((sum, item) => sum + Number(item.amount), 0);
-
-    return { month, income };
-  });
-
-  const maxMonthlyIncome = Math.max(
-    1,
-    ...monthlyIncomes.map(item => item.income)
-  );
-  const monthlyExpensesForChart = Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const monthString = String(month).padStart(2, "0");
-
-    const startDate = `${selectedYear}-${monthString}-01`;
-    const endDate = month === 12
-      ? `${selectedYear + 1}-01-01`
-      : `${selectedYear}-${String(month + 1).padStart(2, "0")}-01`;
-
-    const expense = annualExpenses
-      .filter(item =>
-        item.transaction_date >= startDate &&
-        item.transaction_date < endDate
-      )
-      .reduce((sum, item) => sum + Number(item.amount), 0);
-
-    return { month, expense };
-  });
-
-  const maxMonthlyExpense = Math.max(
-    1,
-    ...monthlyExpensesForChart.map(item => item.expense)
-  );
   app.innerHTML = `
     <main class="shell">
       ${appHeader("budget")}
@@ -1990,341 +1970,345 @@ async function openBudget() {
       <header class="page-header">
         <div class="eyebrow">JEONG FAMILY BUDGET</div>
         <h1>💰 정가네 가계부</h1>
-        <p>2027년 우리 가족의 한 해 살림</p>
+        <p>${year}년 · 한 달 예산으로 보는 우리 집 살림</p>
       </header>
 
-      <section class="card">
-        <h2>우리 가족 현재 잔액</h2>
-        <h1>${balance.toLocaleString("ko-KR")}원</h1>
-        <p>초기 생활비 ${initialBalance.toLocaleString("ko-KR")}원</p>
-        <p>실제 수입 +${income.toLocaleString("ko-KR")}원</p>
-        <p>실제 지출 -${expense.toLocaleString("ko-KR")}원</p>
-      </section>
+      <section class="card budget-summary">
+        ${budgetMonthBar(year, selectedMonth)}
 
-      <section class="card">
-        <h2>📅 2027년 예산</h2>
-        <p>월 기본 예산 2,132,000원</p>
-        <p>연간 계획 예산 25,744,000원</p>
-        <p>비상금 월 적립 200,000원</p>
-      </section>
+        <div class="eyebrow">MONTHLY BUDGET</div>
+        <h2 class="budget-title">${selectedMonth}월 한 달 예산</h2>
+        <h1 class="budget-amount">${budgetWon(monthlyBudget)}</h1>
 
-      <section class="card">
-        <h2>💰 ${selectedYear}년 연간 부수입</h2>
-
-        <div style="
-          background:#fdf4e8;
-          border-radius:14px;
-          padding:18px;
-          margin-top:14px;
-        ">
-          <p style="color:#8b7a6b; font-size:13px; margin:0;">
-            실제 입금된 부수입 총액
-          </p>
-          <h1 style="color:#6e4520; margin:8px 0 0;">
-            ${annualIncomeTotal.toLocaleString("ko-KR")}원
-          </h1>
+        <div class="budget-bar${remaining < 0 ? " over" : ""}">
+          <i style="width:${usedPercent}%"></i>
         </div>
+        <p class="budget-usage">
+          ${budgetWon(monthExpense)} 썼어요 · ${usedPercent}% 사용
+        </p>
 
-        <h3 style="margin-top:22px;">수입 종류별 합계</h3>
-
-        ${Object.entries(incomeByCategory).map(([category, amount]) => `
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            padding:12px 0;
-            border-bottom:1px solid #efe3d6;
-          ">
-            <span>${esc(category)}</span>
-            <strong>${amount.toLocaleString("ko-KR")}원</strong>
+        <div class="budget-figures">
+          <div>
+            <span>${selectedMonth}월 쓴 금액</span>
+            <strong>${budgetWon(monthExpense)}</strong>
           </div>
-        `).join("")}
-      </section>
-      <section class="card">
-        <h2>💸 ${selectedYear}년 연간 지출</h2>
-
-        <div style="
-          background:#fdf4e8;
-          border-radius:14px;
-          padding:18px;
-          margin-top:14px;
-        ">
-          <p style="color:#8b7a6b; font-size:13px; margin:0;">
-            실제 지출 총액
-          </p>
-          <h1 style="color:#6e4520; margin:8px 0 0;">
-            ${annualExpenseTotal.toLocaleString("ko-KR")}원
-          </h1>
+          <div>
+            <span>${selectedMonth}월 남은 예산</span>
+            <strong class="${remaining < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(remaining)}</strong>
+          </div>
+          <div>
+            <span>${selectedMonth}월 들어온 수입</span>
+            <strong class="budget-income">+${budgetWon(monthIncome)}</strong>
+          </div>
         </div>
 
-        <h3 style="margin-top:22px;">지출 항목별 합계</h3>
+        ${remaining < 0
+          ? `<p class="budget-over">이번 달은 한 달 예산을 ${budgetWon(Math.abs(remaining))} 넘었어요.</p>`
+          : ""}
+      </section>
 
-        ${annualExpenseList.length > 0
-          ? annualExpenseList.map(([category, amount]) => `
-            <div style="
-              display:flex;
-              justify-content:space-between;
-              padding:12px 0;
-              border-bottom:1px solid #efe3d6;
-            ">
+      <section class="card budget-year">
+        <div class="budget-year-row">
+          <div>
+            <span>${year}년 총 지출</span>
+            <strong>${budgetWon(yearExpense)}</strong>
+          </div>
+          <div>
+            <span>${year}년 총 수입</span>
+            <strong class="budget-income">+${budgetWon(yearIncome)}</strong>
+          </div>
+        </div>
+      </section>
+
+      ${pendingIncomes.length ? `
+        <section class="card">
+          <h2>💵 들어올 수입</h2>
+          ${pendingIncomes.map(item => `
+            <div class="budget-item">
+              <div class="budget-item-main">
+                <strong>${esc(item.title)}</strong>
+                <p>${esc(item.category)} · ${budgetWon(item.amount)} · ${esc(item.expected_date || item.transaction_date)}</p>
+              </div>
+              <div class="budget-item-side">
+                <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">입금 완료</button>
+              </div>
+            </div>
+          `).join("")}
+        </section>
+      ` : ""}
+
+      <section class="card">
+        <h2>🧾 ${selectedMonth}월 지출 내역</h2>
+        ${monthExpenses.length
+          ? monthExpenses.map(budgetItemRow).join("")
+          : `<p class="budget-empty">아직 등록된 지출이 없어. 이 달의 한 달 예산은 ${budgetWon(monthlyBudget)}이야.</p>`}
+      </section>
+
+      <section class="card">
+        <h2>💰 ${selectedMonth}월 수입 내역</h2>
+        ${monthIncomes.length
+          ? monthIncomes.map(budgetItemRow).join("")
+          : '<p class="budget-empty">아직 등록된 수입이 없어.</p>'}
+      </section>
+
+      ${categoryList.length ? `
+        <section class="card">
+          <h2>📊 ${selectedMonth}월 항목별 지출</h2>
+          ${categoryList.map(([category, amount]) => `
+            <div class="budget-category">
               <span>${esc(category)}</span>
-              <strong>${amount.toLocaleString("ko-KR")}원</strong>
-            </div>
-          `).join("")
-          : '<p style="color:#a8988a;">아직 등록된 지출이 없어.</p>'
-        }
-      </section>
-            <section class="card">
-        <h2>📉 월별 지출 그래프</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          매월 실제로 지출한 금액이야.
-        </p>
-
-        <div style="
-          display:flex;
-          align-items:flex-end;
-          gap:8px;
-          height:190px;
-          margin-top:24px;
-          padding:10px 0;
-          border-bottom:1px solid #efe3d6;
-        ">
-          ${monthlyExpensesForChart.map(item => `
-            <div style="
-              flex:1;
-              display:flex;
-              flex-direction:column;
-              align-items:center;
-              justify-content:flex-end;
-              height:100%;
-              min-width:0;
-            ">
-              <span style="
-                font-size:10px;
-                color:#8b7a6b;
-                margin-bottom:5px;
-                white-space:nowrap;
-              ">
-                ${item.expense > 0
-                  ? item.expense.toLocaleString("ko-KR")
-                  : ""}
-              </span>
-
-              <div style="
-                width:100%;
-                max-width:28px;
-                height:${item.expense > 0
-                  ? Math.max(5, item.expense / maxMonthlyExpense * 125)
-                  : 2}px;
-                background:#e2a48b;
-                border-radius:6px 6px 0 0;
-              "></div>
-
-              <span style="font-size:11px; color:#7d6b5b; margin-top:8px;">
-                ${item.month}월
-              </span>
+              <strong>${budgetWon(amount)}</strong>
             </div>
           `).join("")}
-        </div>
-      </section>
+        </section>
+      ` : ""}
+
       <section class="card">
-        <h2>📈 월별 부수입 그래프</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          매월 실제로 입금된 부수입이야.
-        </p>
+        <details class="budget-form-wrap" open>
+          <summary>➕ ${selectedMonth}월 지출 기록하기</summary>
+          <form id="expenseForm" class="budget-form">
+            <label>지출 항목</label>
+            <select id="expenseCategory" required>
+              <option value="">항목 선택</option>
+              <option value="주거비">주거비</option>
+              <option value="관리비·가스">관리비·가스</option>
+              <option value="보험료">보험료</option>
+              <option value="통신비">통신비</option>
+              <option value="청약저축">청약저축</option>
+              <option value="식비·생필품">식비·생필품</option>
+              <option value="OTT">OTT</option>
+              <option value="보육료">보육료</option>
+              <option value="어린이집 추가납부">어린이집 추가납부</option>
+              <option value="장난감·용품">장난감·용품</option>
+              <option value="비상금 사용">비상금 사용</option>
+              <option value="기타">기타</option>
+            </select>
 
-        <div style="
-          display:flex;
-          align-items:flex-end;
-          gap:8px;
-          height:190px;
-          margin-top:24px;
-          padding:10px 0;
-          border-bottom:1px solid #efe3d6;
-        ">
-          ${monthlyIncomes.map(item => `
-            <div style="
-              flex:1;
-              display:flex;
-              flex-direction:column;
-              align-items:center;
-              justify-content:flex-end;
-              height:100%;
-              min-width:0;
-            ">
-              <span style="
-                font-size:10px;
-                color:#8b7a6b;
-                margin-bottom:5px;
-                white-space:nowrap;
-              ">
-                ${item.income > 0 ? item.income.toLocaleString("ko-KR") : ""}
-              </span>
+            <label>상세 내용</label>
+            <input id="expenseTitle" type="text" placeholder="예: 마트 장보기, 아파트 대출" required>
 
-              <div style="
-                width:100%;
-                max-width:28px;
-                height:${item.income > 0 ? Math.max(5, item.income / maxMonthlyIncome * 125) : 2}px;
-                background:#d7a445;
-                border-radius:6px 6px 0 0;
-              "></div>
+            <label>결제 금액</label>
+            <input id="expenseAmount" type="number" min="1" placeholder="예: 85000" required>
 
-              <span style="font-size:11px; color:#7d6b5b; margin-top:8px;">
-                ${item.month}월
-              </span>
-            </div>
-          `).join("")}
-        </div>
+            <label>결제일</label>
+            <input id="expenseDate" type="date" value="${defaultDate}" min="${monthStart}" max="${monthMax}" required>
+
+            <label>메모 (선택)</label>
+            <input id="expenseMemo" type="text" placeholder="추가로 기록할 내용">
+
+            <button type="submit">지출 저장하기</button>
+          </form>
+        </details>
       </section>
 
       <section class="card">
-        <h2>📅 ${selectedYear}년 월별 가계부</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          확인하고 싶은 달을 선택해 줘.
-        </p>
+        <details class="budget-form-wrap">
+          <summary>➕ ${selectedMonth}월 수입 기록하기</summary>
+          <form id="incomeForm" class="budget-form">
+            <label>수입 종류</label>
+            <select id="incomeCategory" required>
+              <option value="">수입 종류 선택</option>
+              <option value="기프티콘 판매">기프티콘 판매</option>
+              <option value="앱테크">앱테크</option>
+              <option value="공모주">공모주</option>
+              <option value="기타 수입">기타 수입</option>
+            </select>
 
-        <div style="
-          display:grid;
-          grid-template-columns:repeat(3, 1fr);
-          gap:10px;
-          margin-top:16px;
-        ">
-          ${monthlyExpenses.map(item => `
-            <button
-              type="button"
-              data-budget-month="${item.month}"
-              style="
-                padding:14px 8px;
-                border:1px solid #efe3d6;
-                border-radius:13px;
-                background:#fffaf3;
-                color:#6e4520;
-                text-align:center;
-              "
-            >
-              <strong>${item.month}월</strong>
-              <div style="font-size:12px; margin-top:7px;">
-                지출 ${item.spent.toLocaleString("ko-KR")}원
-              </div>
-              <div style="font-size:11px; color:#8b7a6b; margin-top:4px;">
-                잔액 ${item.remaining.toLocaleString("ko-KR")}원
-              </div>
-            </button>
-          `).join("")}
-        </div>
+            <label>상세 내용</label>
+            <input id="incomeTitle" type="text" placeholder="예: 기프티콘 판매, 공모주 수익" required>
+
+            <label>수입 금액</label>
+            <input id="incomeAmount" type="number" min="1" placeholder="예: 15000" required>
+
+            <label>입금일</label>
+            <input id="incomeDate" type="date" value="${defaultDate}" min="${monthStart}" max="${monthMax}" required>
+
+            <label>메모 (선택)</label>
+            <input id="incomeMemo" type="text" placeholder="추가로 기록할 내용">
+
+            <button type="submit">수입 저장하기</button>
+          </form>
+        </details>
       </section>
 
       <section class="card">
-        <h2>💵 수당 등록</h2>
-        <p>아동수당, 부모급여, 출산지원금 등 실제 받을 수당을 등록해 줘.</p>
+        <details class="budget-form-wrap">
+          <summary>💵 들어올 수당 등록 (아동수당·부모급여 등)</summary>
+          <form id="allowanceForm" class="budget-form">
+            <label>수당 이름</label>
+            <input id="allowanceTitle" type="text" placeholder="예: 아동수당" required>
 
-        <form id="incomeForm">
-          <label>수당 이름</label>
-          <input
-            id="incomeTitle"
-            type="text"
-            placeholder="예: 아동수당"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
+            <label>예정 금액</label>
+            <input id="allowanceAmount" type="number" min="1" placeholder="예: 300000" required>
 
-          <label>예정 금액</label>
-          <input
-            id="incomeAmount"
-            type="number"
-            min="1"
-            placeholder="예: 300000"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
+            <label>입금 예정일</label>
+            <input id="allowanceDate" type="date" value="${defaultDate}" min="${monthStart}" max="${monthMax}" required>
 
-          <label>입금 예정일</label>
-          <input
-            id="incomeExpectedDate"
-            type="date"
-            value="${todayString}"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
+            <label>메모 (선택)</label>
+            <input id="allowanceMemo" type="text" placeholder="예: 매월 지급">
 
-          <label>메모 (선택)</label>
-          <input
-            id="incomeMemo"
-            type="text"
-            placeholder="예: 매월 지급"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <button
-            type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
-          >
-            수당 등록하기
-          </button>
-        </form>
-      </section>
-
-      <section class="card">
-        <h2>⏳ 입금 대기 중인 수당</h2>
-        ${
-          pendingIncome.length
-            ? pendingIncome.map(item => `
-              <div style="padding:14px 0; border-bottom:1px solid #efe3d6;">
-                <strong>${esc(item.title)}</strong>
-                <p>${Number(item.amount).toLocaleString("ko-KR")}원</p>
-                <p style="color:#8b7a6b; font-size:13px;">
-                  입금 예정일: ${esc(item.expected_date || item.transaction_date)}
-                </p>
-                ${item.memo ? `<p style="color:#8b7a6b;">${esc(item.memo)}</p>` : ""}
-                <button
-                  type="button"
-                  data-receive-income="${esc(item.id)}"
-                  style="padding:9px 14px; border:0; border-radius:9px; background:#efe3d6; color:#6e4520;"
-                >
-                  입금 완료
-                </button>
-              </div>
-            `).join("")
-            : `<p style="color:#a8988a;">등록된 입금 예정 수당이 없어.</p>`
-        }
-      </section>
-
-      <section class="card">
-        <h2>✅ 입금 완료된 수당</h2>
-        ${
-          receivedIncome.length
-            ? receivedIncome.map(item => `
-              <div style="padding:12px 0; border-bottom:1px solid #efe3d6;">
-                <strong>${esc(item.title)}</strong>
-                <p>+${Number(item.amount).toLocaleString("ko-KR")}원</p>
-                <p style="color:#8b7a6b; font-size:13px;">
-                  실제 입금일: ${esc(item.received_date || item.transaction_date)}
-                </p>
-              </div>
-            `).join("")
-            : `<p style="color:#a8988a;">아직 입금 완료된 수당이 없어.</p>`
-        }
+            <button type="submit">수당 등록하기</button>
+          </form>
+        </details>
       </section>
     </main>
   `;
 
   document.querySelector("#budgetBack").onclick = renderHome;
-    document.querySelectorAll("[data-budget-month]").forEach(button => {
-    button.onclick = () => {
-      const month = Number(button.dataset.budgetMonth);
-      openBudgetMonth(month);
+
+  document.querySelectorAll("[data-budget-month]").forEach(button => {
+    button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+
+  const deleteRow = async (type, id) => {
+    if (!confirm(type === "expense" ? "이 지출 내역을 삭제할까? 삭제하면 되돌릴 수 없어." : "이 수입 내역을 삭제할까? 삭제하면 되돌릴 수 없어.")) return;
+
+    const { error } = await supabase
+      .from("budget_transactions")
+      .delete()
+      .eq("id", id)
+      .eq("family_id", currentFamilyId)
+      .eq("type", type);
+
+    if (error) {
+      alert("내역을 삭제하지 못했어요: " + error.message);
+      return;
+    }
+
+    alert("내역을 삭제했어.");
+    openBudget(selectedMonth);
+  };
+
+  document.querySelectorAll("[data-delete-expense]").forEach(button => {
+    button.onclick = () => deleteRow("expense", button.dataset.deleteExpense);
+  });
+
+  document.querySelectorAll("[data-delete-income]").forEach(button => {
+    button.onclick = () => deleteRow("income", button.dataset.deleteIncome);
+  });
+
+  document.querySelectorAll("[data-receive-income]").forEach(button => {
+    button.onclick = async () => {
+      if (!confirm("이 수당이 실제로 입금됐어?")) return;
+
+      const { error } = await supabase
+        .from("budget_transactions")
+        .update({
+          is_received: true,
+          received_date: todayString,
+          transaction_date: todayString
+        })
+        .eq("id", button.dataset.receiveIncome)
+        .eq("family_id", currentFamilyId);
+
+      if (error) {
+        alert("입금 완료 처리에 실패했어요: " + error.message);
+        return;
+      }
+
+      alert("입금 완료! 이번 달 수입에 반영했어.");
+      openBudget(selectedMonth);
     };
   });
+
+  document.querySelector("#expenseForm").onsubmit = async (event) => {
+    event.preventDefault();
+
+    const category = document.querySelector("#expenseCategory").value;
+    const title = document.querySelector("#expenseTitle").value.trim();
+    const amount = Number(document.querySelector("#expenseAmount").value);
+    const transactionDate = document.querySelector("#expenseDate").value;
+    const memo = document.querySelector("#expenseMemo").value.trim();
+
+    if (!category || !title || amount <= 0 || !transactionDate) {
+      alert("지출 항목, 내용, 금액, 결제일을 확인해 줘.");
+      return;
+    }
+
+    if (transactionDate < monthStart || transactionDate > monthMax) {
+      alert(`${selectedMonth}월에 해당하는 결제일을 입력해 줘.`);
+      return;
+    }
+
+    const { error } = await supabase
+      .from("budget_transactions")
+      .insert({
+        family_id: currentFamilyId,
+        type: "expense",
+        category,
+        title,
+        amount,
+        transaction_date: transactionDate,
+        is_received: true,
+        memo: memo || null
+      });
+
+    if (error) {
+      alert("지출을 저장하지 못했어요: " + error.message);
+      return;
+    }
+
+    alert("지출이 저장됐어!");
+    openBudget(selectedMonth);
+  };
 
   document.querySelector("#incomeForm").onsubmit = async (event) => {
     event.preventDefault();
 
+    const category = document.querySelector("#incomeCategory").value;
     const title = document.querySelector("#incomeTitle").value.trim();
     const amount = Number(document.querySelector("#incomeAmount").value);
-    const expectedDate = document.querySelector("#incomeExpectedDate").value;
+    const transactionDate = document.querySelector("#incomeDate").value;
     const memo = document.querySelector("#incomeMemo").value.trim();
+
+    if (!category || !title || amount <= 0 || !transactionDate) {
+      alert("수입 종류, 내용, 금액, 입금일을 확인해 줘.");
+      return;
+    }
+
+    if (transactionDate < monthStart || transactionDate > monthMax) {
+      alert(`${selectedMonth}월에 해당하는 입금일을 입력해 줘.`);
+      return;
+    }
+
+    const { error } = await supabase
+      .from("budget_transactions")
+      .insert({
+        family_id: currentFamilyId,
+        type: "income",
+        category,
+        title,
+        amount,
+        transaction_date: transactionDate,
+        is_received: true,
+        received_date: transactionDate,
+        memo: memo || null
+      });
+
+    if (error) {
+      alert("수입을 저장하지 못했어요: " + error.message);
+      return;
+    }
+
+    alert("수입이 저장됐어!");
+    openBudget(selectedMonth);
+  };
+
+  document.querySelector("#allowanceForm").onsubmit = async (event) => {
+    event.preventDefault();
+
+    const title = document.querySelector("#allowanceTitle").value.trim();
+    const amount = Number(document.querySelector("#allowanceAmount").value);
+    const expectedDate = document.querySelector("#allowanceDate").value;
+    const memo = document.querySelector("#allowanceMemo").value.trim();
 
     if (!title || amount <= 0 || !expectedDate) {
       alert("수당 이름, 금액, 입금 예정일을 확인해 줘.");
+      return;
+    }
+
+    if (expectedDate < monthStart || expectedDate > monthMax) {
+      alert(`${selectedMonth}월에 해당하는 입금 예정일을 입력해 줘.`);
       return;
     }
 
@@ -2349,525 +2333,14 @@ async function openBudget() {
     }
 
     alert("수당을 등록했어!");
-    openBudget();
+    openBudget(selectedMonth);
   };
-
-  document.querySelectorAll("[data-receive-income]").forEach(button => {
-    button.onclick = async () => {
-      const incomeId = button.dataset.receiveIncome;
-
-      if (!confirm("이 수당이 실제로 입금됐어?")) return;
-
-      const { error } = await supabase
-        .from("budget_transactions")
-        .update({
-          is_received: true,
-          received_date: todayString,
-          transaction_date: todayString
-        })
-        .eq("id", incomeId)
-        .eq("family_id", currentFamilyId);
-
-      if (error) {
-        alert("입금 완료 처리에 실패했어요: " + error.message);
-        return;
-      }
-
-      alert("입금 완료! 현재 잔액에 반영했어.");
-      openBudget();
-    };
-  });
 }
 
-
-
-
+// 예전 월별 화면 이름으로 들어오는 호출도 같은 화면으로 이어 준다.
 async function openBudgetMonth(month) {
-  if (!currentFamilyId) {
-    alert("가족 공간을 확인할 수 없어요.");
-    return;
-  }
-
-  const { data: settings, error: settingsError } = await supabase
-    .from("budget_settings")
-    .select("*")
-    .eq("family_id", currentFamilyId)
-    .maybeSingle();
-
-  if (settingsError) {
-    alert("예산을 불러오지 못했어요: " + settingsError.message);
-    return;
-  }
-
-  const year = Number(settings?.budget_year ?? 2027);
-  const monthlyBudget = Number(settings?.monthly_budget ?? 2132000);
-
-  const monthString = String(month).padStart(2, "0");
-  const startDate = `${year}-${monthString}-01`;
-
-  const endDate = month === 12
-    ? `${year + 1}-01-01`
-    : `${year}-${String(month + 1).padStart(2, "0")}-01`;
-
-  const { data: expenses, error } = await supabase
-    .from("budget_transactions")
-    .select("*")
-    .eq("family_id", currentFamilyId)
-    .eq("type", "expense")
-    .gte("transaction_date", startDate)
-    .lt("transaction_date", endDate)
-    .order("transaction_date", { ascending: false });
-
-  if (error) {
-    alert("월별 지출을 불러오지 못했어요: " + error.message);
-    return;
-  }
-
-  const { data: incomes, error: incomeError } = await supabase
-    .from("budget_transactions")
-    .select("*")
-    .eq("family_id", currentFamilyId)
-    .eq("type", "income")
-    .eq("is_received", true)
-    .gte("transaction_date", startDate)
-    .lt("transaction_date", endDate)
-    .order("transaction_date", { ascending: false });
-
-   if (incomeError) {
-    alert("월별 수입을 불러오지 못했어요: " + incomeError.message);
-    return;
-  }
-
-  const totalExpense = (expenses || []).reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-
-  const totalIncome = (incomes || []).reduce(
-    (sum, item) => sum + Number(item.amount),
-    0
-  );
-
-  const remaining = monthlyBudget - totalExpense;
-  const categoryExpenses = {};
-
-  (expenses || []).forEach(item => {
-    categoryExpenses[item.category] =
-      (categoryExpenses[item.category] || 0) + Number(item.amount);
-  });
-
-  const categoryExpenseList = Object.entries(categoryExpenses)
-    .sort((a, b) => b[1] - a[1]);
-
-  app.innerHTML = `
-    <main class="shell">
-      ${appHeader("budget")}
-      <button class="back-button" id="monthBack">← 가계부로</button>
-
-      <header class="page-header">
-        <div class="eyebrow">JEONG FAMILY BUDGET</div>
-        <h1>📅 ${year}년 ${month}월</h1>
-        <p>우리 가족의 월별 살림 기록</p>
-      </header>
-
-            <section class="card">
-        <h2>이번 달 예산</h2>
-        <h1>${monthlyBudget.toLocaleString("ko-KR")}원</h1>
-        <p>월 기본 예산</p>
-      </section>
-
-      <section class="card">
-        <h2>💰 이번 달 실제 수입</h2>
-        <h1 style="color:#4f8a62;">
-          +${totalIncome.toLocaleString("ko-KR")}원
-        </h1>
-        <p style="color:#8b7a6b; font-size:13px;">
-          실제 입금된 수입 합계
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>💸 이번 달 실제 지출</h2>
-        <h1>${totalExpense.toLocaleString("ko-KR")}원</h1>
-        <p>남은 예산</p>
-        <h2 style="color:${remaining < 0 ? "#c0543f" : "#6e4520"};">
-          ${remaining.toLocaleString("ko-KR")}원
-        </h2>
-        ${
-          remaining < 0
-            ? `<p style="color:#c0543f;">이번 달 예산을 초과했어.</p>`
-            : ""
-        }
-      </section>
-
-      <section class="card">
-        <h2>➕ 지출 입력</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          이 달에 실제로 결제한 지출을 기록해 줘.
-        </p>
-
-        <form id="expenseForm">
-          <label>지출 항목</label>
-          <select
-            id="expenseCategory"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px; background:white;"
-          >
-            <option value="">항목 선택</option>
-            <option value="주거비">주거비</option>
-            <option value="관리비·가스">관리비·가스</option>
-            <option value="보험료">보험료</option>
-            <option value="통신비">통신비</option>
-            <option value="청약저축">청약저축</option>
-            <option value="식비·생필품">식비·생필품</option>
-            <option value="OTT">OTT</option>
-            <option value="보육료">보육료</option>
-            <option value="어린이집 추가납부">어린이집 추가납부</option>
-            <option value="장난감·용품">장난감·용품</option>
-            <option value="비상금 사용">비상금 사용</option>
-            <option value="기타">기타</option>
-          </select>
-
-          <label>상세 내용</label>
-          <input
-            id="expenseTitle"
-            type="text"
-            placeholder="예: 마트 장보기, 아파트 대출"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>결제 금액</label>
-          <input
-            id="expenseAmount"
-            type="number"
-            min="1"
-            placeholder="예: 85000"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>결제일</label>
-          <input
-            id="expenseDate"
-            type="date"
-            value="${startDate}"
-            min="${startDate}"
-            max="${endDate === `${year + 1}-01-01` ? `${year}-12-31` : `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`}"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>메모 (선택)</label>
-          <input
-            id="expenseMemo"
-            type="text"
-            placeholder="추가로 기록할 내용"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <button
-            type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
-          >
-            지출 저장하기
-          </button>
-        </form>
-      </section>
-
-      <section class="card">
-        <h2>💰 수입 입력</h2>
-        <p style="color:#8b7a6b; font-size:13px;">
-          실제로 입금된 부수입을 기록해 줘.
-        </p>
-
-        <form id="incomeForm">
-          <label>수입 종류</label>
-          <select
-            id="incomeCategory"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px; background:white;"
-          >
-            <option value="">수입 종류 선택</option>
-            <option value="기프티콘 판매">기프티콘 판매</option>
-            <option value="앱테크">앱테크</option>
-            <option value="공모주">공모주</option>
-            <option value="기타 수입">기타 수입</option>
-          </select>
-
-          <label>상세 내용</label>
-          <input
-            id="incomeTitle"
-            type="text"
-            placeholder="예: 기프티콘 판매, 공모주 수익"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>수입 금액</label>
-          <input
-            id="incomeAmount"
-            type="number"
-            min="1"
-            placeholder="예: 15000"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>입금일</label>
-          <input
-            id="incomeDate"
-            type="date"
-            value="${startDate}"
-            min="${startDate}"
-            max="${endDate === `${year + 1}-01-01` ? `${year}-12-31` : `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`}"
-            required
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <label>메모 (선택)</label>
-          <input
-            id="incomeMemo"
-            type="text"
-            placeholder="추가로 기록할 내용"
-            style="width:100%; box-sizing:border-box; margin:8px 0 16px; padding:12px; border:1px solid #e6d8c8; border-radius:10px;"
-          >
-
-          <button
-            type="submit"
-            style="width:100%; padding:14px; border:0; border-radius:12px; background:#8a5a2b; color:white; font-size:15px;"
-          >
-            수입 저장하기
-          </button>
-        </form>
-      </section>
-
-      <section class="card">
-        <h2>💰 ${month}월 수입 내역</h2>
-
-        ${
-          incomes && incomes.length
-            ? incomes.map(item => `
-              <div style="padding:13px 0; border-bottom:1px solid #efe3d6;">
-                <div style="display:flex; justify-content:space-between; gap:10px;">
-                  <strong>${esc(item.title)}</strong>
-                  <strong style="color:#4f8a62;">
-                    +${Number(item.amount).toLocaleString("ko-KR")}원
-                  </strong>
-                </div>
-                <p style="font-size:13px; color:#8b7a6b; margin:6px 0 0;">
-                  ${esc(item.category)} · ${esc(item.transaction_date)}
-                </p>
-                ${
-                  item.memo
-                    ? `<p style="font-size:13px; color:#8b7a6b;">${esc(item.memo)}</p>`
-                    : ""
-                }
-              </div>
-                <button
-                  type="button"
-                  data-delete-income="${esc(item.id)}"
-                  style="margin-top:8px; padding:7px 12px; border:1px solid #efe3d6; border-radius:8px; background:white; color:#b95c45;"
-                >
-                  삭제
-                </button>
-            `).join("")
-            : `<p style="color:#a8988a;">아직 등록된 수입이 없어.</p>`
-        }
-      </section>
-
-      <section class="card">
-        <h2>📊 항목별 지출 합계</h2>
-        ${
-          categoryExpenseList.length
-            ? categoryExpenseList.map(([category, amount]) => `
-              <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-                padding:12px 0;
-                border-bottom:1px solid #efe3d6;
-                gap:10px;
-              ">
-                <span>${esc(category)}</span>
-                <strong>${amount.toLocaleString("ko-KR")}원</strong>
-              </div>
-            `).join("")
-            : `<p style="color:#a8988a;">아직 지출 내역이 없어.</p>`
-        }
-      </section>
-
-      <section class="card">
-        <h2>🧾 ${month}월 지출 내역</h2>
-
-               ${
-          expenses && expenses.length
-            ? expenses.map(item => `
-              <div style="padding:13px 0; border-bottom:1px solid #efe3d6;">
-                <div style="display:flex; justify-content:space-between; gap:10px;">
-                  <strong>${esc(item.title)}</strong>
-                  <strong>${Number(item.amount).toLocaleString("ko-KR")}원</strong>
-                </div>
-                <p style="font-size:13px; color:#8b7a6b; margin:6px 0 0;">
-                  ${esc(item.category)} · ${esc(item.transaction_date)}
-                </p>
-                ${
-                  item.memo
-                    ? `<p style="font-size:13px; color:#8b7a6b;">${esc(item.memo)}</p>`
-                    : ""
-                }
-                <button
-                  type="button"
-                  data-delete-expense="${esc(item.id)}"
-                  style="margin-top:8px; padding:7px 12px; border:1px solid #efe3d6; border-radius:8px; background:white; color:#b95c45;"
-                >
-                  삭제
-                </button>
-              </div>
-            `).join("")
-            : `<p style="color:#a8988a;">아직 등록된 지출이 없어. 이 달의 예산은 ${monthlyBudget.toLocaleString("ko-KR")}원이야.</p>`
-        }
-      </section>
-    </main>
-  `;
-  
-  document.querySelector("#monthBack").onclick = openBudget;
-    document.querySelectorAll("[data-delete-expense]").forEach(button => {
-    button.onclick = async () => {
-      const expenseId = button.dataset.deleteExpense;
-
-      if (!confirm("이 지출 내역을 삭제할까? 삭제하면 되돌릴 수 없어.")) {
-        return;
-      }
-
-      const { error: deleteError } = await supabase
-        .from("budget_transactions")
-        .delete()
-        .eq("id", expenseId)
-        .eq("family_id", currentFamilyId)
-        .eq("type", "expense");
-
-      if (deleteError) {
-        alert("지출을 삭제하지 못했어요: " + deleteError.message);
-        return;
-      }
-
-      alert("지출 내역을 삭제했어.");
-      openBudgetMonth(month);
-    };
-  });
-
-
-    document.querySelectorAll("[data-delete-income]").forEach(button => {
-    button.onclick = async () => {
-      const incomeId = button.dataset.deleteIncome;
-
-      if (!confirm("이 수입 내역을 삭제할까? 삭제하면 되돌릴 수 없어.")) {
-        return;
-      }
-
-      const { error: deleteError } = await supabase
-        .from("budget_transactions")
-        .delete()
-        .eq("id", incomeId)
-        .eq("family_id", currentFamilyId)
-        .eq("type", "income");
-
-      if (deleteError) {
-        alert("수입을 삭제하지 못했어요: " + deleteError.message);
-        return;
-      }
-
-      alert("수입 내역을 삭제했어.");
-      openBudgetMonth(month);
-    };
-  });
-  document.querySelector("#incomeForm").onsubmit = async (event) => {
-    event.preventDefault();
-
-    const category = document.querySelector("#incomeCategory").value;
-    const title = document.querySelector("#incomeTitle").value.trim();
-    const amount = Number(document.querySelector("#incomeAmount").value);
-    const transactionDate = document.querySelector("#incomeDate").value;
-    const memo = document.querySelector("#incomeMemo").value.trim();
-
-    if (!category || !title || amount <= 0 || !transactionDate) {
-      alert("수입 종류, 내용, 금액, 입금일을 확인해 줘.");
-      return;
-    }
-
-    if (transactionDate < startDate || transactionDate >= endDate) {
-      alert("선택한 달에 해당하는 입금일을 입력해 줘.");
-      return;
-    }
-
-    const { error: insertError } = await supabase
-      .from("budget_transactions")
-      .insert({
-        family_id: currentFamilyId,
-        type: "income",
-        category,
-        title,
-        amount,
-        transaction_date: transactionDate,
-        is_received: true,
-        received_date: transactionDate,
-        memo: memo || null
-      });
-
-    if (insertError) {
-      alert("수입을 저장하지 못했어요: " + insertError.message);
-      return;
-    }
-
-    alert("수입이 저장됐어!");
-    openBudgetMonth(month);
-  };
-  
-  document.querySelector("#expenseForm").onsubmit = async (event) => {
-    event.preventDefault();
-
-    const category = document.querySelector("#expenseCategory").value;
-    const title = document.querySelector("#expenseTitle").value.trim();
-    const amount = Number(document.querySelector("#expenseAmount").value);
-    const transactionDate = document.querySelector("#expenseDate").value;
-    const memo = document.querySelector("#expenseMemo").value.trim();
-
-    if (!category || !title || amount <= 0 || !transactionDate) {
-      alert("지출 항목, 내용, 금액, 결제일을 확인해 줘.");
-      return;
-    }
-
-    if (transactionDate < startDate || transactionDate >= endDate) {
-      alert("선택한 달에 해당하는 결제일을 입력해 줘.");
-      return;
-    }
-
-    const { error: insertError } = await supabase
-      .from("budget_transactions")
-      .insert({
-        family_id: currentFamilyId,
-        type: "expense",
-        category,
-        title,
-        amount,
-        transaction_date: transactionDate,
-        is_received: true,
-        memo: memo || null
-      });
-
-    if (insertError) {
-      alert("지출을 저장하지 못했어요: " + insertError.message);
-      return;
-    }
-
-    alert("지출이 저장됐어!");
-    openBudgetMonth(month);
-  };
+  return openBudget(month);
 }
-
-
-
 // ===== 카드 / 멤버십 관리 =====
 async function openCardsMembership() {
   const key = "cards-memberships-v1";
