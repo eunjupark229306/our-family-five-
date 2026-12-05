@@ -1,5 +1,5 @@
 // <define:import.meta.env>
-var define_import_meta_env_default = { DEV: true, VITE_SUPABASE_URL: "https://stub.test", VITE_SUPABASE_PUBLISHABLE_KEY: "stub" };
+var define_import_meta_env_default = { MODE: "development", DEV: true, PROD: false, VITE_SUPABASE_URL: "https://stub.test", VITE_SUPABASE_PUBLISHABLE_KEY: "stub" };
 
 // tests/supabase-stub.js
 var store = globalThis.__familyRows || (globalThis.__familyRows = /* @__PURE__ */ new Map());
@@ -1716,13 +1716,13 @@ async function openHouseholdManagement() {
   }
   render();
 }
-var BUDGET_MONTHLY_FALLBACK = 1771333;
+var BUDGET_MONTHLY_FALLBACK = 1775333;
 var BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 var BUDGET_CATEGORY_PLANS = [
   { label: "\uC2DD\uBE44\xB7\uC0DD\uD544\uD488", budget: 55e4, cats: ["\uC2DD\uBE44\xB7\uC0DD\uD544\uD488"] },
   { label: "\uC758\uB8CC\uBE44", budget: 1e5, cats: ["\uC758\uB8CC\uBE44"] },
   { label: "\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", budget: 5e4, cats: ["\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", "\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488"] },
-  { label: "OTT\xB7\uAD6C\uB3C5\uB8CC", budget: 4e4, cats: ["OTT"] },
+  { label: "OTT\xB7\uAD6C\uB3C5\uB8CC", budget: 44e3, cats: ["OTT"] },
   { label: "\uBCF4\uD5D8\uB8CC", budget: 2e5, cats: ["\uBCF4\uD5D8\uB8CC"] },
   { label: "\uB300\uCD9C\uAE08", budget: 322e3, cats: ["\uB300\uCD9C\uAE08"] },
   { label: "\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4", budget: 27e4, cats: ["\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4"] },
