@@ -139,6 +139,24 @@ assert(
 assert(!expenseOptions.includes("어린이집 추가납부"), "지출 항목에서 '어린이집 추가납부'가 빠졌다");
 assert(expenseOptions.includes("보육료"), "'보육료'는 그대로 남아 있다");
 
+// 수입 카드를 누르면 입력 폼이 아니라 수익 목록으로 바로 보인다
+const incomeFigure = window.document.querySelector("[data-income-list]");
+const incomeHistory = window.document.querySelector("#incomeHistory");
+assert(!!incomeFigure, "수입 카드(12월 들어온 수입)가 눌러지는 버튼이다");
+assert(!!incomeFigure && incomeFigure.textContent.includes("목록 보기"), "수입 카드에 '목록 보기' 안내가 있다");
+assert(!!incomeHistory, "수입 내역 카드에 id=incomeHistory가 있다");
+assert(!!incomeHistory && incomeHistory.textContent.includes("12월 수입 내역"), "수입 내역 카드가 12월 수입 내역을 보여 준다");
+assert(!!incomeHistory && incomeHistory.textContent.includes("1건"), "수입 내역 카드에 건수가 보인다");
+assert(!!incomeHistory && incomeHistory.textContent.includes("앱테크 정산"), "수입 내역 카드에 실제 수입 항목이 보인다");
+assert(!!incomeHistory && !!incomeHistory.querySelector("[data-income-add]"), "수입 내역 카드에 '+ 수익 추가' 버튼이 있다");
+await click(incomeFigure);
+assert(incomeHistory.classList.contains("is-focus"), "수입 카드를 누르면 수익 목록 카드가 강조되며 그 자리로 이동한다");
+const incomeAddButton = incomeHistory.querySelector("[data-income-add]");
+await click(incomeAddButton);
+const incomeForm = window.document.querySelector("#incomeForm");
+assert(!!incomeForm && incomeForm.closest("details").open === true, "'+ 수익 추가'를 누르면 수입 입력 폼이 열린다");
+assert(window.document.activeElement && window.document.activeElement.id === "incomeTitle", "수입 입력 폼의 내용 칸으로 커서가 간다");
+
 const chips = window.document.querySelectorAll("[data-budget-month]");
 assert(chips.length === 12, "1월~12월 버튼이 12개 있다");
 assert(chips[0].textContent.trim() === "1월" && chips[11].textContent.trim() === "12월", "월 버튼 이름이 1월~12월이다");

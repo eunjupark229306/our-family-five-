@@ -1922,10 +1922,10 @@ async function openBudget(monthParam) {
             <span>${selectedMonth}\uC6D4 \uB0A8\uC740 \uC608\uC0B0</span>
             <strong class="${remaining < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(remaining)}</strong>
           </div>
-          <div>
-            <span>${selectedMonth}\uC6D4 \uB4E4\uC5B4\uC628 \uC218\uC785</span>
+          <button type="button" class="budget-figure-btn" data-income-list aria-controls="incomeHistory" aria-label="${selectedMonth}\uC6D4 \uC218\uC775 \uBAA9\uB85D \uBCF4\uAE30">
+            <span>${selectedMonth}\uC6D4 \uB4E4\uC5B4\uC628 \uC218\uC785 <em class="budget-figure-go">\uBAA9\uB85D \uBCF4\uAE30 \u203A</em></span>
             <strong class="budget-income">+${budgetWon(monthIncome)}</strong>
-          </div>
+          </button>
         </div>
 
         ${remaining < 0 ? `<p class="budget-over">\uC774\uBC88 \uB2EC\uC740 \uD55C \uB2EC \uC608\uC0B0\uC744 ${budgetWon(Math.abs(remaining))} \uB118\uC5C8\uC5B4\uC694.</p>` : ""}
@@ -1969,9 +1969,13 @@ async function openBudget(monthParam) {
         ${monthExpenses.length ? monthExpenses.map(budgetItemRow).join("") : `<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4. \uC774 \uB2EC\uC758 \uD55C \uB2EC \uC608\uC0B0\uC740 ${budgetWon(monthlyBudget)}\uC774\uC57C.</p>`}
       </section>
 
-      <section class="card">
-        <h2>\u{1F4B0} ${selectedMonth}\uC6D4 \uC218\uC785 \uB0B4\uC5ED</h2>
-        ${monthIncomes.length ? monthIncomes.map(budgetItemRow).join("") : '<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4.</p>'}
+      <section class="card" id="incomeHistory">
+        <div class="budget-card-head">
+          <h2>\u{1F4B0} ${selectedMonth}\uC6D4 \uC218\uC785 \uB0B4\uC5ED</h2>
+          <button type="button" class="budget-income-add" data-income-add>\uFF0B \uC218\uC775 \uCD94\uAC00</button>
+        </div>
+        <p class="budget-income-count">${monthIncomes.length}\uAC74 \xB7 <strong class="budget-income">+${budgetWon(monthIncome)}</strong></p>
+        ${monthIncomes.length ? monthIncomes.map(budgetItemRow).join("") : '<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4. \uC704 <b>\uFF0B \uC218\uC775 \uCD94\uAC00</b>\uB85C \uCCAB \uC218\uC775\uC744 \uC801\uC5B4 \uBCF4\uC790.</p>'}
       </section>
 
       ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
@@ -2073,6 +2077,34 @@ async function openBudget(monthParam) {
   document.querySelector("#budgetBack").onclick = renderHome;
   document.querySelectorAll("[data-budget-month]").forEach((button) => {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+  const incomeHistory = document.querySelector("#incomeHistory");
+  const incomeListButton = document.querySelector("[data-income-list]");
+  const highlightCard = (card) => {
+    if (!card) return;
+    card.classList.add("is-focus");
+    setTimeout(() => card.classList.remove("is-focus"), 2400);
+  };
+  if (incomeListButton && incomeHistory) {
+    incomeListButton.onclick = () => {
+      highlightCard(incomeHistory);
+      if (typeof incomeHistory.scrollIntoView === "function") {
+        incomeHistory.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+    };
+  }
+  document.querySelectorAll("[data-income-add]").forEach((button) => {
+    button.onclick = () => {
+      const form = document.querySelector("#incomeForm");
+      const wrap = form && form.closest("details");
+      if (!form) return;
+      if (wrap) wrap.open = true;
+      highlightCard(wrap || incomeHistory);
+      if (typeof form.scrollIntoView === "function") {
+        form.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+      document.querySelector("#incomeTitle").focus();
+    };
   });
   const beginEdit = (item) => {
     const isIncome = item.type === "income";

@@ -2081,10 +2081,10 @@ async function openBudget(monthParam) {
             <span>${selectedMonth}월 남은 예산</span>
             <strong class="${remaining < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(remaining)}</strong>
           </div>
-          <div>
-            <span>${selectedMonth}월 들어온 수입</span>
+          <button type="button" class="budget-figure-btn" data-income-list aria-controls="incomeHistory" aria-label="${selectedMonth}월 수익 목록 보기">
+            <span>${selectedMonth}월 들어온 수입 <em class="budget-figure-go">목록 보기 ›</em></span>
             <strong class="budget-income">+${budgetWon(monthIncome)}</strong>
-          </div>
+          </button>
         </div>
 
         ${remaining < 0
@@ -2132,11 +2132,15 @@ async function openBudget(monthParam) {
           : `<p class="budget-empty">아직 등록된 지출이 없어. 이 달의 한 달 예산은 ${budgetWon(monthlyBudget)}이야.</p>`}
       </section>
 
-      <section class="card">
-        <h2>💰 ${selectedMonth}월 수입 내역</h2>
+      <section class="card" id="incomeHistory">
+        <div class="budget-card-head">
+          <h2>💰 ${selectedMonth}월 수입 내역</h2>
+          <button type="button" class="budget-income-add" data-income-add>＋ 수익 추가</button>
+        </div>
+        <p class="budget-income-count">${monthIncomes.length}건 · <strong class="budget-income">+${budgetWon(monthIncome)}</strong></p>
         ${monthIncomes.length
           ? monthIncomes.map(budgetItemRow).join("")
-          : '<p class="budget-empty">아직 등록된 수입이 없어.</p>'}
+          : '<p class="budget-empty">아직 등록된 수입이 없어. 위 <b>＋ 수익 추가</b>로 첫 수익을 적어 보자.</p>'}
       </section>
 
       ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
@@ -2240,6 +2244,38 @@ async function openBudget(monthParam) {
 
   document.querySelectorAll("[data-budget-month]").forEach(button => {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+
+  // 수입 카드를 누르면 입력 폼 대신 그 달 수익 목록으로 바로 이동한다.
+  const incomeHistory = document.querySelector("#incomeHistory");
+  const incomeListButton = document.querySelector("[data-income-list]");
+  const highlightCard = (card) => {
+    if (!card) return;
+    card.classList.add("is-focus");
+    setTimeout(() => card.classList.remove("is-focus"), 2400);
+  };
+
+  if (incomeListButton && incomeHistory) {
+    incomeListButton.onclick = () => {
+      highlightCard(incomeHistory);
+      if (typeof incomeHistory.scrollIntoView === "function") {
+        incomeHistory.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+    };
+  }
+
+  document.querySelectorAll("[data-income-add]").forEach(button => {
+    button.onclick = () => {
+      const form = document.querySelector("#incomeForm");
+      const wrap = form && form.closest("details");
+      if (!form) return;
+      if (wrap) wrap.open = true;
+      highlightCard(wrap || incomeHistory);
+      if (typeof form.scrollIntoView === "function") {
+        form.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+      document.querySelector("#incomeTitle").focus();
+    };
   });
 
   // ✏️ 연필: 그 내역의 값으로 입력 폼을 채우고 '수정 저장'으로 바꿔 둔다.
