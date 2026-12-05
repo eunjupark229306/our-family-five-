@@ -1954,15 +1954,15 @@ async function openBudget(monthParam) {
 
   const now = new Date();
   const year = now.getFullYear();
-  // 한 달 예산은 207만 원. 설정 행이 없거나 예전 값이 남아 있으면 아래에서 207만 원으로 맞춘다.
+  // 한 달 예산은 1,771,333원. 설정 행이 없거나 예전 값이 남아 있으면 아래에서 1,771,333원으로 맞춘다.
   const monthlyBudget = BUDGET_MONTHLY_FALLBACK;
   const requestedMonth = Number(monthParam);
   const selectedMonth = Number.isFinite(requestedMonth) && requestedMonth >= 1 && requestedMonth <= 12
     ? Math.round(requestedMonth)
     : now.getMonth() + 1;
 
-  // 설정 행이 없으면 한 달 예산(207만 원)·초기잔액 0으로 만들어 두고,
-  // 예전 1년 예산 값이 남아 있으면 207만 원으로 고친다.
+  // 설정 행이 없으면 한 달 예산(1,771,333원)·초기잔액 0으로 만들어 두고,
+  // 예전 1년 예산 값이 남아 있으면 1,771,333원으로 고친다.
   const budgetSettingsPayload = { monthly_budget: monthlyBudget, initial_balance: 0 };
   const needsSettingsFix = !settings ||
     Number(settings.monthly_budget) !== monthlyBudget ||
@@ -1996,7 +1996,7 @@ async function openBudget(monthParam) {
         }
       }
     } catch (error) {
-      // 설정을 못 고쳐도 화면은 한 달 예산 207만 원으로 그대로 동작한다.
+      // 설정을 못 고쳐도 화면은 한 달 예산 1,771,333원으로 그대로 동작한다.
     }
   }
 
