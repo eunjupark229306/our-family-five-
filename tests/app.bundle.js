@@ -1769,14 +1769,13 @@ function budgetCatRowMarkup(row) {
 function budgetCategoryCard(yearMonth, monthExpense, monthlyBudget, monthExpenses) {
   const plan = budgetCatPlan(monthExpenses);
   const planTotal = BUDGET_CATEGORY_PLANS.reduce((sum, item) => sum + item.budget, 0);
-  const plannedUsed = plan.rows.reduce((sum, row) => sum + row.used, 0);
-  const plannedLeft = planTotal - plannedUsed;
+  const plannedLeft = monthlyBudget - monthExpense;
   return `
     <section class="card">
       <h2>\u{1F4CA} ${yearMonth}\uC6D4 \uD56D\uBAA9\uBCC4 \uC9C0\uCD9C</h2>
       <div class="budget-cat-sum">
         <span>\uC885\uBAA9 \uC608\uC0B0 \uD569\uACC4 <strong>${budgetWon(planTotal)}</strong></span>
-        <span>\uC4F4 \uAE08\uC561 <strong>${budgetWon(plannedUsed)}</strong></span>
+        <span>\uC4F4 \uAE08\uC561 <strong>${budgetWon(monthExpense)}</strong></span>
         <span>\uB0A8\uC740 \uAE08\uC561 <strong class="${plannedLeft < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(plannedLeft)}</strong></span>
       </div>
       ${plan.rows.map(budgetCatRowMarkup).join("")}

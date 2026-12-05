@@ -1868,14 +1868,13 @@ function budgetCatRowMarkup(row) {
 function budgetCategoryCard(yearMonth, monthExpense, monthlyBudget, monthExpenses) {
   const plan = budgetCatPlan(monthExpenses);
   const planTotal = BUDGET_CATEGORY_PLANS.reduce((sum, item) => sum + item.budget, 0);
-  const plannedUsed = plan.rows.reduce((sum, row) => sum + row.used, 0);
-  const plannedLeft = planTotal - plannedUsed;
+  const plannedLeft = monthlyBudget - monthExpense;
   return `
     <section class="card">
       <h2>📊 ${yearMonth}월 항목별 지출</h2>
       <div class="budget-cat-sum">
         <span>종목 예산 합계 <strong>${budgetWon(planTotal)}</strong></span>
-        <span>쓴 금액 <strong>${budgetWon(plannedUsed)}</strong></span>
+        <span>쓴 금액 <strong>${budgetWon(monthExpense)}</strong></span>
         <span>남은 금액 <strong class="${plannedLeft < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(plannedLeft)}</strong></span>
       </div>
       ${plan.rows.map(budgetCatRowMarkup).join("")}
