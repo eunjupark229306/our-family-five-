@@ -1432,6 +1432,139 @@ form {
   border-top: 0;
 }
 
+/* 항목별 지출: 종목 예산 · 사용 금액 · 남은 금액 */
+.budget-cat-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  margin: 2px 0 4px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.budget-cat-sum strong {
+  color: var(--brown-d);
+  font-size: 12.5px;
+  letter-spacing: -0.2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-cat {
+  padding: 11px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.budget-cat:first-of-type {
+  border-top: 0;
+}
+
+.budget-cat-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.budget-cat-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.budget-cat-amount {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-cat-amount strong {
+  color: var(--ink);
+  font-size: 14px;
+  letter-spacing: -0.2px;
+}
+
+.budget-cat-bar {
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: #efe3d6;
+  overflow: hidden;
+}
+
+.budget-cat-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brown);
+}
+
+.budget-cat.over .budget-cat-bar > i {
+  background: #c0543f;
+}
+
+.budget-cat-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.budget-cat-left {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.budget-cat-over {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fbe3dc;
+  color: #b3523c;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.budget-cat-note {
+  color: var(--ink-3);
+}
+
+.budget-cat-percent {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-cat.unbudgeted .budget-cat-name,
+.budget-cat.unbudgeted .budget-cat-amount strong {
+  color: var(--ink-2);
+}
+
+.budget-cat-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.budget-cat-group::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
 .budget-empty {
   color: var(--ink-3);
   font-size: 13px;

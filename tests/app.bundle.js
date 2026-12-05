@@ -1716,8 +1716,73 @@ async function openHouseholdManagement() {
   }
   render();
 }
-var BUDGET_MONTHLY_FALLBACK = 207e4;
+var BUDGET_MONTHLY_FALLBACK = 1771333;
 var BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+var BUDGET_CATEGORY_PLANS = [
+  { label: "\uC2DD\uBE44\xB7\uC0DD\uD544\uD488", budget: 55e4, cats: ["\uC2DD\uBE44\xB7\uC0DD\uD544\uD488"] },
+  { label: "\uC758\uB8CC\uBE44", budget: 1e5, cats: ["\uC758\uB8CC\uBE44"] },
+  { label: "\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", budget: 5e4, cats: ["\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", "\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488"] },
+  { label: "OTT\xB7\uAD6C\uB3C5\uB8CC", budget: 4e4, cats: ["OTT"] },
+  { label: "\uBCF4\uD5D8\uB8CC", budget: 2e5, cats: ["\uBCF4\uD5D8\uB8CC"] },
+  { label: "\uB300\uCD9C\uAE08", budget: 322e3, cats: ["\uB300\uCD9C\uAE08"] },
+  { label: "\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4", budget: 27e4, cats: ["\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4"] },
+  { label: "\uCCAD\uC57D", budget: 8e4, cats: ["\uCCAD\uC57D", "\uCCAD\uC57D\uC800\uCD95"] },
+  { label: "\uAD50\uC721\xB7\uBCF4\uC721", budget: 133333, cats: ["\uAD50\uC721\uBE44", "\uBCF4\uC721\uB8CC"] },
+  { label: "\uD1B5\uC2E0\uBE44", budget: 26e3, cats: ["\uD1B5\uC2E0\uBE44"] }
+];
+function budgetCatPlan(expenses) {
+  const totals = {};
+  expenses.forEach((item) => {
+    totals[item.category] = (totals[item.category] || 0) + Number(item.amount);
+  });
+  const planned = {};
+  const rows2 = BUDGET_CATEGORY_PLANS.map((plan) => {
+    let used = 0;
+    plan.cats.forEach((cat) => {
+      used += totals[cat] || 0;
+      planned[cat] = true;
+    });
+    return { label: plan.label, budget: plan.budget, used };
+  });
+  const extra = Object.keys(totals).filter((cat) => !planned[cat] && totals[cat] > 0).map((cat) => ({ label: cat, budget: 0, used: totals[cat] })).sort((a, b) => b.used - a.used);
+  return { rows: rows2, extra };
+}
+function budgetCatRowMarkup(row) {
+  const over = row.budget > 0 && row.used > row.budget;
+  const percent = row.budget > 0 ? Math.round(row.used / row.budget * 100) : 0;
+  const width = Math.max(0, Math.min(100, percent));
+  const left = row.budget - row.used;
+  const foot = row.budget === 0 ? '<span class="budget-cat-note">\uC608\uC0B0 \uBBF8\uC815</span>' : over ? `<span class="budget-cat-over">${budgetWon(-left)} \uCD08\uACFC</span>` : `<span class="budget-cat-left">${budgetWon(left)} \uB0A8\uC74C</span>`;
+  return `
+    <div class="budget-cat${over ? " over" : ""}${row.budget ? "" : " unbudgeted"}">
+      <div class="budget-cat-top">
+        <span class="budget-cat-name">${esc(row.label)}</span>
+        <span class="budget-cat-amount"><strong>${budgetWon(row.used)}</strong>${row.budget ? ` / ${budgetWon(row.budget)}` : ""}</span>
+      </div>
+      ${row.budget ? `<div class="budget-cat-bar"><i style="width:${width}%"></i></div>` : ""}
+      <div class="budget-cat-foot">
+        ${foot}
+        ${row.budget ? `<span class="budget-cat-percent">${percent}%</span>` : ""}
+      </div>
+    </div>`;
+}
+function budgetCategoryCard(yearMonth, monthExpense, monthlyBudget, monthExpenses) {
+  const plan = budgetCatPlan(monthExpenses);
+  const planTotal = BUDGET_CATEGORY_PLANS.reduce((sum, item) => sum + item.budget, 0);
+  const plannedUsed = plan.rows.reduce((sum, row) => sum + row.used, 0);
+  const plannedLeft = planTotal - plannedUsed;
+  return `
+    <section class="card">
+      <h2>\u{1F4CA} ${yearMonth}\uC6D4 \uD56D\uBAA9\uBCC4 \uC9C0\uCD9C</h2>
+      <div class="budget-cat-sum">
+        <span>\uC885\uBAA9 \uC608\uC0B0 \uD569\uACC4 <strong>${budgetWon(planTotal)}</strong></span>
+        <span>\uC4F4 \uAE08\uC561 <strong>${budgetWon(plannedUsed)}</strong></span>
+        <span>\uB0A8\uC740 \uAE08\uC561 <strong class="${plannedLeft < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(plannedLeft)}</strong></span>
+      </div>
+      ${plan.rows.map(budgetCatRowMarkup).join("")}
+      ${plan.extra.length ? `<div class="budget-cat-group">\uC608\uC0B0 \uBC16 \uC9C0\uCD9C</div>${plan.extra.map(budgetCatRowMarkup).join("")}` : ""}
+    </section>`;
+}
 function budgetMonthRange(year, month) {
   const start2 = `${year}-${String(month).padStart(2, "0")}-01`;
   const end = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
@@ -1818,11 +1883,6 @@ async function openBudget(monthParam) {
   const yearExpense = rows2.filter((item) => item.type === "expense").reduce((sum, item) => sum + Number(item.amount), 0);
   const yearIncome = rows2.filter((item) => item.type === "income" && item.is_received).reduce((sum, item) => sum + Number(item.amount), 0);
   const pendingIncomes = rows2.filter((item) => item.type === "income" && !item.is_received);
-  const categoryTotals = {};
-  monthExpenses.forEach((item) => {
-    categoryTotals[item.category] = (categoryTotals[item.category] || 0) + Number(item.amount);
-  });
-  const categoryList = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
   const todayString = [
     now.getFullYear(),
     String(now.getMonth() + 1).padStart(2, "0"),
@@ -1915,17 +1975,7 @@ async function openBudget(monthParam) {
         ${monthIncomes.length ? monthIncomes.map(budgetItemRow).join("") : '<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4.</p>'}
       </section>
 
-      ${categoryList.length ? `
-        <section class="card">
-          <h2>\u{1F4CA} ${selectedMonth}\uC6D4 \uD56D\uBAA9\uBCC4 \uC9C0\uCD9C</h2>
-          ${categoryList.map(([category, amount]) => `
-            <div class="budget-category">
-              <span>${esc(category)}</span>
-              <strong>${budgetWon(amount)}</strong>
-            </div>
-          `).join("")}
-        </section>
-      ` : ""}
+      ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
 
       <section class="card">
         <details class="budget-form-wrap" open>
@@ -1938,13 +1988,14 @@ async function openBudget(monthParam) {
               <option value="\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4">\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4</option>
               <option value="\uBCF4\uD5D8\uB8CC">\uBCF4\uD5D8\uB8CC</option>
               <option value="\uD1B5\uC2E0\uBE44">\uD1B5\uC2E0\uBE44</option>
-              <option value="\uCCAD\uC57D\uC800\uCD95">\uCCAD\uC57D\uC800\uCD95</option>
+              <option value="\uCCAD\uC57D">\uCCAD\uC57D</option>
               <option value="\uC2DD\uBE44\xB7\uC0DD\uD544\uD488">\uC2DD\uBE44\xB7\uC0DD\uD544\uD488</option>
               <option value="OTT">OTT</option>
               <option value="\uBCF4\uC721\uB8CC">\uBCF4\uC721\uB8CC</option>
               <option value="\uAD50\uC721\uBE44">\uAD50\uC721\uBE44</option>
-              <option value="\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488">\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488</option>
+              <option value="\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C">\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C</option>
               <option value="\uC758\uB8CC\uBE44">\uC758\uB8CC\uBE44</option>
+              <option value="\uB300\uCD9C\uAE08">\uB300\uCD9C\uAE08</option>
               <option value="\uBE44\uC0C1\uAE08 \uC0AC\uC6A9">\uBE44\uC0C1\uAE08 \uC0AC\uC6A9</option>
               <option value="\uAE30\uD0C0">\uAE30\uD0C0</option>
             </select>

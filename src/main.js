@@ -1804,9 +1804,84 @@ async function openHouseholdManagement() {
 
 
 
-// ===== 가계부: 한 달 예산(207만 원) 기준 + 1~12월 월별 확인 =====
-const BUDGET_MONTHLY_FALLBACK = 2070000;
+// ===== 가계부: 한 달 예산(1,771,333원) 기준 + 1~12월 월별 확인 =====
+const BUDGET_MONTHLY_FALLBACK = 1771333;
 const BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+
+// 은주 님이 확정한 종목별 월 예산(합계 1,771,333원).
+// cats는 실제 지출 내역에 저장되는 항목 이름이고, 교육·보육처럼 화면에서 합쳐 보는 항목은 여럿을 묶는다.
+const BUDGET_CATEGORY_PLANS = [
+  { label: "식비·생필품", budget: 550000, cats: ["식비·생필품"] },
+  { label: "의료비", budget: 100000, cats: ["의료비"] },
+  { label: "장난감·준비물", budget: 50000, cats: ["장난감·준비물", "장난감·용품"] },
+  { label: "OTT·구독료", budget: 40000, cats: ["OTT"] },
+  { label: "보험료", budget: 200000, cats: ["보험료"] },
+  { label: "대출금", budget: 322000, cats: ["대출금"] },
+  { label: "관리비·가스", budget: 270000, cats: ["관리비·가스"] },
+  { label: "청약", budget: 80000, cats: ["청약", "청약저축"] },
+  { label: "교육·보육", budget: 133333, cats: ["교육비", "보육료"] },
+  { label: "통신비", budget: 26000, cats: ["통신비"] }
+];
+
+function budgetCatPlan(expenses) {
+  const totals = {};
+  expenses.forEach(item => {
+    totals[item.category] = (totals[item.category] || 0) + Number(item.amount);
+  });
+  const planned = {};
+  const rows = BUDGET_CATEGORY_PLANS.map(plan => {
+    let used = 0;
+    plan.cats.forEach(cat => { used += totals[cat] || 0; planned[cat] = true; });
+    return { label: plan.label, budget: plan.budget, used };
+  });
+  const extra = Object.keys(totals)
+    .filter(cat => !planned[cat] && totals[cat] > 0)
+    .map(cat => ({ label: cat, budget: 0, used: totals[cat] }))
+    .sort((a, b) => b.used - a.used);
+  return { rows, extra };
+}
+
+function budgetCatRowMarkup(row) {
+  const over = row.budget > 0 && row.used > row.budget;
+  const percent = row.budget > 0 ? Math.round((row.used / row.budget) * 100) : 0;
+  const width = Math.max(0, Math.min(100, percent));
+  const left = row.budget - row.used;
+  const foot = row.budget === 0
+    ? '<span class="budget-cat-note">예산 미정</span>'
+    : (over
+      ? `<span class="budget-cat-over">${budgetWon(-left)} 초과</span>`
+      : `<span class="budget-cat-left">${budgetWon(left)} 남음</span>`);
+  return `
+    <div class="budget-cat${over ? " over" : ""}${row.budget ? "" : " unbudgeted"}">
+      <div class="budget-cat-top">
+        <span class="budget-cat-name">${esc(row.label)}</span>
+        <span class="budget-cat-amount"><strong>${budgetWon(row.used)}</strong>${row.budget ? ` / ${budgetWon(row.budget)}` : ""}</span>
+      </div>
+      ${row.budget ? `<div class="budget-cat-bar"><i style="width:${width}%"></i></div>` : ""}
+      <div class="budget-cat-foot">
+        ${foot}
+        ${row.budget ? `<span class="budget-cat-percent">${percent}%</span>` : ""}
+      </div>
+    </div>`;
+}
+
+function budgetCategoryCard(yearMonth, monthExpense, monthlyBudget, monthExpenses) {
+  const plan = budgetCatPlan(monthExpenses);
+  const planTotal = BUDGET_CATEGORY_PLANS.reduce((sum, item) => sum + item.budget, 0);
+  const plannedUsed = plan.rows.reduce((sum, row) => sum + row.used, 0);
+  const plannedLeft = planTotal - plannedUsed;
+  return `
+    <section class="card">
+      <h2>📊 ${yearMonth}월 항목별 지출</h2>
+      <div class="budget-cat-sum">
+        <span>종목 예산 합계 <strong>${budgetWon(planTotal)}</strong></span>
+        <span>쓴 금액 <strong>${budgetWon(plannedUsed)}</strong></span>
+        <span>남은 금액 <strong class="${plannedLeft < 0 ? "budget-expense" : "budget-remaining"}">${budgetWon(plannedLeft)}</strong></span>
+      </div>
+      ${plan.rows.map(budgetCatRowMarkup).join("")}
+      ${plan.extra.length ? `<div class="budget-cat-group">예산 밖 지출</div>${plan.extra.map(budgetCatRowMarkup).join("")}` : ""}
+    </section>`;
+}
 
 function budgetMonthRange(year, month) {
   const start = `${year}-${String(month).padStart(2, "0")}-01`;
@@ -1962,12 +2037,6 @@ async function openBudget(monthParam) {
 
   const pendingIncomes = rows.filter(item => item.type === "income" && !item.is_received);
 
-  const categoryTotals = {};
-  monthExpenses.forEach(item => {
-    categoryTotals[item.category] = (categoryTotals[item.category] || 0) + Number(item.amount);
-  });
-  const categoryList = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
-
   const todayString = [
     now.getFullYear(),
     String(now.getMonth() + 1).padStart(2, "0"),
@@ -2069,17 +2138,7 @@ async function openBudget(monthParam) {
           : '<p class="budget-empty">아직 등록된 수입이 없어.</p>'}
       </section>
 
-      ${categoryList.length ? `
-        <section class="card">
-          <h2>📊 ${selectedMonth}월 항목별 지출</h2>
-          ${categoryList.map(([category, amount]) => `
-            <div class="budget-category">
-              <span>${esc(category)}</span>
-              <strong>${budgetWon(amount)}</strong>
-            </div>
-          `).join("")}
-        </section>
-      ` : ""}
+      ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
 
       <section class="card">
         <details class="budget-form-wrap" open>
@@ -2092,13 +2151,14 @@ async function openBudget(monthParam) {
               <option value="관리비·가스">관리비·가스</option>
               <option value="보험료">보험료</option>
               <option value="통신비">통신비</option>
-              <option value="청약저축">청약저축</option>
+              <option value="청약">청약</option>
               <option value="식비·생필품">식비·생필품</option>
               <option value="OTT">OTT</option>
               <option value="보육료">보육료</option>
               <option value="교육비">교육비</option>
-              <option value="장난감·용품">장난감·용품</option>
+              <option value="장난감·준비물">장난감·준비물</option>
               <option value="의료비">의료비</option>
+              <option value="대출금">대출금</option>
               <option value="비상금 사용">비상금 사용</option>
               <option value="기타">기타</option>
             </select>
