@@ -2099,7 +2099,7 @@ async function openBudget(monthParam) {
       const wrap = form && form.closest("details");
       if (!form) return;
       if (wrap) wrap.open = true;
-      highlightCard(wrap || incomeHistory);
+      highlightCard(wrap && wrap.closest(".card") || incomeHistory);
       if (typeof form.scrollIntoView === "function") {
         form.scrollIntoView({ block: "center", behavior: "smooth" });
       }
