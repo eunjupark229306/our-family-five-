@@ -36,8 +36,17 @@ preview.setSession();
 await preview.renderHome();
 await new Promise(resolve => setTimeout(resolve, 20));
 
-const titles = [...window.document.querySelectorAll("[data-nav]")].map(tab => tab.dataset.nav);
-console.log("탭:", titles.map(title => title || "홈").join(" / "));
+const titles = [...window.document.querySelectorAll(".qtabs [data-nav]")].map(tab => tab.dataset.nav);
+const labels = [...window.document.querySelectorAll(".qtabs .qtab-label")].map(node => node.textContent.trim());
+console.log("탭:", labels.join(" / "));
+if (titles.length !== 6) {
+  console.error(`✗ 상단 탭이 6개가 아니다 (${titles.length}개)`);
+  process.exitCode = 1;
+}
+if (labels.join("|") !== "홈|식단|냉장고·장|알뜰|돈관리|집안일") {
+  console.error("✗ 탭 이름이 6개 개편안과 다르다: " + labels.join("|"));
+  process.exitCode = 1;
+}
 
 for (const title of titles) {
   await preview.openSectionByName(title);

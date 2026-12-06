@@ -21,20 +21,44 @@ const sections = [
   ["🏡", "집안 관리", "우리 집 할 일과 관리"]
 ];
 
-// 상단 빠른 이동 탭 (key는 화면 구분용, title이 null이면 홈)
+// 상단 빠른 이동 탭 — 6개 큰 탭. 한 탭 안의 화면은 subNav로 한 번 더 나눈다.
 const navItems = [
-  { key: "home", icon: "🏠", label: "홈", title: null, sub: "우리집 다섯식구" },
-  { key: "meal", icon: "🍚", label: "식단", title: "식단 & 급식표", sub: "이번 달 식단과 급식표" },
-  { key: "shopping", icon: "🛒", label: "장보기", title: "장보기 / 냉장고 재료", sub: "장보기 · 냉장고 · 마트 행사" },
-  { key: "coupons", icon: "🎫", label: "쿠폰", title: "쿠폰 목록", sub: "내가 가진 할인쿠폰" },
-  { key: "deals", icon: "🔥", label: "핫딜", title: "핫딜정리", sub: "알뜰 쇼핑 기록" },
-  { key: "cards", icon: "💳", label: "카드", title: "카드/멤버십", sub: "카드 혜택 · 멤버십" },
-  { key: "budget", icon: "💰", label: "가계부", title: "가계부", sub: "수입과 지출" },
-  { key: "house", icon: "🏡", label: "집안", title: "집안 관리", sub: "우리 집 할 일" }
+  { key: "home", icon: "🏠", label: "홈", sub: "우리집 다섯식구" },
+  { key: "meal", icon: "🍚", label: "식단", sub: "우리집 식단 · 기관 급식표" },
+  { key: "kitchen", icon: "🧊", label: "냉장고·장", sub: "냉장실 · 냉동실 · 장보기" },
+  { key: "savings", icon: "🔥", label: "알뜰", sub: "쿠폰 · 마트행사 · 핫딜" },
+  { key: "money", icon: "💰", label: "돈관리", sub: "가계부 · 카드" },
+  { key: "house", icon: "🧹", label: "집안일", sub: "우리 집 할 일" }
 ];
+
+// 탭 안에서 마지막으로 보던 하위 화면을 기억해 둔다.
+const tabSubs = { kitchen: "fridge", savings: "coupons", money: "budget" };
+
+// 하위 화면 칩 (이모지, 이름)
+const subNavItems = {
+  kitchen: [["fridge", "🧊", "냉장실"], ["freezer", "❄️", "냉동실"], ["shopping", "🛒", "장보기"]],
+  savings: [["coupons", "🎫", "쿠폰함"], ["events", "🏪", "마트행사"], ["deals", "🔥", "핫딜기록"]],
+  money: [["budget", "💰", "가계부"], ["cards", "💳", "카드"]]
+};
 
 function navItem(key) {
   return navItems.find(item => item.key === key) || null;
+}
+
+// 한 탭 안에서 오가는 하위 화면 칩 줄
+function subNav(activeKey, current) {
+  const items = subNavItems[activeKey];
+  if (!items) return "";
+
+  return `
+    <nav class="subnav" aria-label="하위 화면">
+      ${items.map(([key, icon, label]) => `
+        <button type="button" class="subnav-btn${key === current ? " on" : ""}"
+          data-subtab="${esc(activeKey)}" data-sub="${esc(key)}"
+          ${key === current ? 'aria-current="true"' : ""}>
+          <span class="subnav-ic" aria-hidden="true">${icon}</span><span>${label}</span>
+        </button>`).join("")}
+    </nav>`;
 }
 
 // 비서실 스타일 헤더 + 빠른 이동 탭 바
@@ -54,7 +78,7 @@ function appHeader(activeKey = "home", subtitle = "") {
       <nav class="qtabs" aria-label="빠른 이동">
         ${navItems.map(item => `
           <button type="button" class="qtab${current && item.key === current.key ? " on" : ""}"
-            data-nav="${esc(item.title || "")}"
+            data-nav="${esc(item.key)}"
             ${current && item.key === current.key ? 'aria-current="page"' : ""}>
             <span class="qtab-ic" aria-hidden="true">${item.icon}</span>
             <span class="qtab-label">${item.label}</span>
@@ -66,12 +90,16 @@ function appHeader(activeKey = "home", subtitle = "") {
 
 // 헤더 · 탭 바는 모든 화면에서 같은 자리(앱 루트)에 한 번만 위임해서 처리한다.
 app.addEventListener("click", async event => {
+  const subButton = event.target.closest("[data-subtab]");
+  if (subButton) {
+    openTab(subButton.dataset.subtab, subButton.dataset.sub);
+    return;
+  }
+
   const tab = event.target.closest("[data-nav]");
 
   if (tab) {
-    const title = tab.dataset.nav;
-    if (!title) renderHome();
-    else openSection(title);
+    openTab(tab.dataset.nav || "home");
     return;
   }
 
@@ -277,6 +305,19 @@ async function renderHome() {
         </div>
       </section>
 
+      <section class="card home-today">
+        <div class="memo-head">
+          <div class="memo-title">
+            <div class="eyebrow">TODAY</div>
+            <h2>☀️ 오늘 요약</h2>
+          </div>
+          <span class="memo-count" id="today-date"></span>
+        </div>
+        <div class="today-grid" id="today-grid">
+          <div class="today-loading">오늘 것들을 모으는 중…</div>
+        </div>
+      </section>
+
       <section class="card home-memo">
         <div class="memo-head">
           <div class="memo-title">
@@ -297,6 +338,18 @@ async function renderHome() {
 
         <div class="memo-list" id="memo-list">
           <div class="memo-empty">메모를 불러오는 중…</div>
+        </div>
+      </section>
+
+      <section class="card home-quick">
+        <div class="eyebrow">QUICK MOVE</div>
+        <h2>빠른 이동</h2>
+        <div class="quick-grid">
+          ${navItems.filter(item => item.key !== "home").map(item => `
+            <button type="button" class="quick-card" data-nav="${esc(item.key)}">
+              <span class="quick-ic" aria-hidden="true">${item.icon}</span>
+              <span class="quick-name">${esc(item.label)}</span>
+            </button>`).join("")}
         </div>
       </section>
 
@@ -437,18 +490,137 @@ async function renderHome() {
   });
 
   await loadMemos();
+  await loadHomeToday();
 }
 
-async function openSection(title) {
-  history.pushState({ jeongFamilyPage: "menu" }, "", location.href);
-  if (title === "식단 & 급식표") return openMealPlan();
-  if (title === "쿠폰 목록") return openCoupons();
-  if (title === "장보기 / 냉장고 재료") return openShoppingFridge();
-  if (title === "집안 관리") return openHouseholdManagement();
-  if (title === "핫딜정리") return openHotDeals();
-  if (title === "카드/멤버십") return openCardsMembership();
-  if (title === "가계부") return openBudget();
+// 홈의 오늘 요약: 식단·장보기·냉장고·쿠폰·집안일·남은 예산을 한 번에 모은다.
+async function loadHomeToday() {
+  const grid = document.querySelector("#today-grid");
+  if (!grid) return;
 
+  const now = new Date();
+  const today = dateKey(now);
+  const month = monthKey(now);
+  const dayLabel = `${now.getMonth() + 1}월 ${now.getDate()}일`;
+  const stamp = document.querySelector("#today-date");
+  if (stamp) stamp.textContent = dayLabel;
+
+  const pick = result => (result && result.ok ? result.value : null);
+
+  const [shoppingRes, couponsRes, houseRes, familyMealRes] = await Promise.all([
+    readSection("shopping-fridge"),
+    readSection(COUPON_KEY),
+    readSection("household-management"),
+    readSection(`meal-calendar-family-${month}`)
+  ]);
+  if (!grid.isConnected) return;
+
+  const shopping = pick(shoppingRes) || {};
+  const shoppingOpen = (Array.isArray(shopping.shopping) ? shopping.shopping : []).filter(item => !item.done).length;
+  const fridgeCount = (Array.isArray(shopping.fridge) ? shopping.fridge : []).filter(item => !item.done).length;
+  const freezerCount = (Array.isArray(shopping.freezer) ? shopping.freezer : []).filter(item => !item.done).length;
+
+  let couponStore = pick(couponsRes);
+  if (!couponListOf(couponStore) || !couponListOf(couponStore).length) {
+    couponStore = pick(await readSection(COUPON_FALLBACK_KEY)) || couponStore;
+  }
+  const coupons = (couponListOf(couponStore) || []).filter(coupon => couponStatus(coupon) === "available");
+  const soonCoupons = coupons.filter(coupon => {
+    const left = couponDaysLeft(coupon.expiresAt);
+    return left !== null && left >= 0 && left <= 3;
+  }).length;
+
+  const tasks = (pick(houseRes)?.tasks || []).filter(task => !task.done).length;
+
+  let meal = pick(familyMealRes)?.records?.[today] || null;
+  if (!meal || (!meal.breakfast && !meal.lunch && !meal.dinner)) {
+    const [kinderRes, daycareRes] = await Promise.all([
+      readSection(`meal-calendar-kindergarten-${month}`),
+      readSection(`meal-calendar-daycare-${month}`)
+    ]);
+    meal = pick(kinderRes)?.records?.[today] || pick(daycareRes)?.records?.[today] || meal;
+  }
+  if (!grid.isConnected) return;
+  const mealText = meal
+    ? (meal.dinner || meal.lunch || meal.breakfast || "아직 없어요")
+    : "아직 없어요";
+
+  let budgetLeft = null;
+  try {
+    const { data: rows, error } = await supabase
+      .from("budget_transactions")
+      .select("type,amount,transaction_date")
+      .eq("family_id", currentFamilyId)
+      .gte("transaction_date", `${month}-01`);
+    if (!error && Array.isArray(rows)) {
+      const spent = rows
+        .filter(row => row.type === "expense" && String(row.transaction_date || "").slice(0, 7) === month)
+        .reduce((sum, row) => sum + Number(row.amount || 0), 0);
+      budgetLeft = BUDGET_MONTHLY_FALLBACK - spent;
+    }
+  } catch (error) {
+    budgetLeft = null;
+  }
+  if (!grid.isConnected) return;
+
+  const stat = (key, sub, icon, main, label) => `
+    <button type="button" class="today-stat" data-nav="${esc(key)}"${sub ? ` data-subtab="${esc(key)}" data-sub="${esc(sub)}"` : ""}>
+      <span class="today-ic" aria-hidden="true">${icon}</span>
+      <span class="today-body"><b>${esc(main)}</b><small>${esc(label)}</small></span>
+    </button>`;
+
+  grid.innerHTML = [
+    stat("meal", "", "🍚", mealText, "오늘 저녁"),
+    stat("kitchen", "shopping", "🛒", `${shoppingOpen}개`, "장볼 것"),
+    stat("kitchen", "fridge", "🧊", `냉장 ${fridgeCount} · 냉동 ${freezerCount}`, "냉장실 · 냉동실"),
+    stat("savings", "coupons", "🎫", `${coupons.length}장${soonCoupons ? ` · ${soonCoupons}장 임박` : ""}`, "쓸 수 있는 쿠폰"),
+    stat("house", "", "🧹", `${tasks}개`, "집안일 남음"),
+    stat("money", "budget", "💰", budgetLeft === null ? "가계부에서" : budgetWon(budgetLeft), "이번 달 남은 예산")
+  ].join("");
+}
+
+// 6개 큰 탭으로 이동한다. sub를 주면 그 탭의 하위 화면을 연다.
+async function openTab(key, sub) {
+  if (!key || key === "home") return renderHome();
+  if (key === "meal") return openMealPlan();
+  if (key === "kitchen") return openShoppingFridge(sub || tabSubs.kitchen);
+  if (key === "savings") return openSavings(sub || tabSubs.savings);
+  if (key === "money") return openMoney(sub || tabSubs.money);
+  if (key === "house") return openHouseholdManagement();
+  return renderHome();
+}
+
+function openSavings(sub) {
+  tabSubs.savings = sub === "events" || sub === "deals" ? sub : "coupons";
+  if (tabSubs.savings === "events") return openMartEvents();
+  if (tabSubs.savings === "deals") return openHotDeals();
+  return openCoupons();
+}
+
+function openMoney(sub) {
+  tabSubs.money = sub === "cards" ? "cards" : "budget";
+  return tabSubs.money === "cards" ? openCardsMembership() : openBudget();
+}
+
+// 예전 화면 이름(즐겨찾기·테스트에서 쓰는 이름)도 같은 탭으로 이어 준다.
+const LEGACY_SECTIONS = {
+  "식단 & 급식표": ["meal"],
+  "장보기 / 냉장고 재료": ["kitchen", "fridge"],
+  "쿠폰 목록": ["savings", "coupons"],
+  "핫딜정리": ["savings", "deals"],
+  "카드/멤버십": ["money", "cards"],
+  "가계부": ["money", "budget"],
+  "집안 관리": ["house"]
+};
+
+async function openSection(title) {
+  if (!title || title === "홈") return renderHome();
+  if (navItem(title)) return openTab(title);
+
+  const mapped = LEGACY_SECTIONS[title];
+  if (mapped) return openTab(mapped[0], mapped[1]);
+
+  history.pushState({ jeongFamilyPage: "menu" }, "", location.href);
   const data = await loadSection(title);
   if (data === undefined) return;
 
@@ -1081,6 +1253,7 @@ function couponListOf(value) {
 }
 
 async function openCoupons() {
+  tabSubs.savings = "coupons";
   let saved = await loadSection(COUPON_KEY);
   if (saved === undefined) return;
 
@@ -1273,12 +1446,13 @@ async function openCoupons() {
 
     app.innerHTML = `
       <main class="shell" data-page="coupons">
-        ${appHeader("coupons")}
+        ${appHeader("savings")}
+        ${subNav("savings", "coupons")}
         <button class="back-button" id="couponBack">← 홈으로</button>
 
         <header class="page-header">
           <div class="eyebrow">MY COUPONS</div>
-          <h1>🎫 쿠폰 목록</h1>
+          <h1>🎫 쿠폰함</h1>
           <p>받아 둔 할인쿠폰을 오프라인·온라인·행사로 나눠서 봐요.</p>
         </header>
 
@@ -1476,7 +1650,7 @@ async function openCoupons() {
 
   render();
 }
-async function openShoppingFridge() {
+async function openShoppingFridge(sub = "fridge") {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -1484,6 +1658,8 @@ async function openShoppingFridge() {
     return;
   }
 
+  tabSubs.kitchen = sub === "freezer" || sub === "shopping" ? sub : "fridge";
+  let activeTab = tabSubs.kitchen;
   const key = "shopping-fridge";
 
   const { data, error } = await supabase
@@ -1498,9 +1674,13 @@ async function openShoppingFridge() {
     return;
   }
 
-  let items = data?.value || { shopping: [], fridge: [] };
-  let activeTab = "shopping";
-  items.events = items.events || [];
+  // 예전에 저장한 냉장고 목록(items.fridge)은 그대로 냉장실로 쓰고,
+  // 냉동실은 items.freezer에 새로 쌓는다. 장보기·마트 행사도 이 키 하나에 같이 들어 있다.
+  let items = data?.value && typeof data.value === "object" ? data.value : {};
+  items.shopping = Array.isArray(items.shopping) ? items.shopping : [];
+  items.fridge = Array.isArray(items.fridge) ? items.fridge : [];
+  items.freezer = Array.isArray(items.freezer) ? items.freezer : [];
+  items.events = Array.isArray(items.events) ? items.events : [];
 
   function escapeText(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -1512,238 +1692,381 @@ async function openShoppingFridge() {
     })[char]);
   }
 
-async function saveItems() {
-  if (!currentFamilyId) {
-    alert("가족 공간을 확인할 수 없어요.");
-    return false;
+  async function saveItems() {
+    if (!currentFamilyId) {
+      alert("가족 공간을 확인할 수 없어요.");
+      return false;
+    }
+
+    const { error } = await supabase
+      .from("family_data")
+      .upsert({
+        user_id: user.id,
+        family_id: currentFamilyId,
+        key,
+        value: items,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "family_id,key" });
+
+    if (error) {
+      alert("저장하지 못했어요: " + error.message);
+      return false;
+    }
+
+    return true;
   }
 
-  const { error } = await supabase
-    .from("family_data")
-    .upsert({
-      user_id: user.id,
-      family_id: currentFamilyId,
-      key,
-      value: items,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "family_id,key" });
+  const listOf = tab => (tab === "fridge" ? items.fridge : tab === "freezer" ? items.freezer : items.shopping);
+  const labelOf = { fridge: "냉장실", freezer: "냉동실", shopping: "장보기" };
+  const iconOf = { fridge: "🧊", freezer: "❄️", shopping: "🛒" };
 
-  if (error) {
-    alert("저장하지 못했어요: " + error.message);
-    return false;
+  function storageHtml(tab) {
+    const list = listOf(tab);
+    const label = labelOf[tab];
+    const openCount = list.filter(item => !item.done).length;
+
+    return `
+      <section class="card" id="storageSection">
+        <div class="memo-head">
+          <div class="memo-title">
+            <div class="eyebrow">${tab === "fridge" ? "FRIDGE" : "FREEZER"}</div>
+            <h2>${iconOf[tab]} ${label} 식재료</h2>
+          </div>
+          <span class="memo-count">${openCount}개${list.length !== openCount ? ` · 다 쓴 ${list.length - openCount}개` : ""}</span>
+        </div>
+        <p class="memo-hint">넣어 둔 것을 적어 두고, 다 쓰면 체크해요.</p>
+
+        <form id="fridgeForm" class="inline-form">
+          <input id="fridgeName" placeholder="${label}에 넣을 식재료 이름" required />
+          <button class="primary" type="submit">+ ${label}</button>
+        </form>
+
+        <div id="fridgeList">
+          ${list.map((item, index) => `
+            <div class="growth-record">
+              <label>
+                <input type="checkbox" data-check-fridge="${index}" ${item.done ? "checked" : ""}>
+                <span style="${item.done ? "text-decoration:line-through;color:#a8988a" : ""}">
+                  ${escapeText(item.name)}
+                </span>
+              </label>
+              <div class="row-actions">
+                <button type="button" class="ghost" data-move-fridge="${index}">
+                  ${tab === "fridge" ? "❄️ 냉동실로" : "🧊 냉장실로"}
+                </button>
+                <button type="button" class="ghost" data-delete-fridge="${index}">삭제</button>
+              </div>
+            </div>
+          `).join("") || `<p>${label}에 넣어 둔 식재료가 없어요.</p>`}
+        </div>
+      </section>`;
   }
 
-  return true;
-}
+  function shoppingHtml() {
+    return `
+      <section class="card" id="shoppingSection">
+        <div class="memo-head">
+          <div class="memo-title">
+            <div class="eyebrow">SHOPPING LIST</div>
+            <h2>🛒 장보기 목록</h2>
+          </div>
+          <span class="memo-count">${items.shopping.filter(item => !item.done).length}개 남음</span>
+        </div>
+
+        <form id="shoppingForm" class="inline-form">
+          <input id="shoppingName" placeholder="살 물건을 입력해 줘" required />
+          <button class="primary" type="submit">+ 추가</button>
+        </form>
+
+        <div id="shoppingList">
+          ${items.shopping.map((item, index) => `
+            <div class="growth-record">
+              <label>
+                <input type="checkbox" data-check-shopping="${index}"
+                  ${item.done ? "checked" : ""}>
+                <span style="${item.done ? "text-decoration:line-through;color:#a8988a" : ""}">
+                  ${escapeText(item.name)}
+                </span>
+              </label>
+              <div class="row-actions">
+                ${item.done ? `<button type="button" class="ghost" data-adopt-shopping="${index}">🧊 냉장실로</button>` : ""}
+                <button type="button" class="ghost" data-delete-shopping="${index}">삭제</button>
+              </div>
+            </div>
+          `).join("") || "<p>아직 장보기 목록이 없어요.</p>"}
+        </div>
+      </section>`;
+  }
 
   function render() {
     app.innerHTML = `
-      <main class="shell">
-        ${appHeader("shopping")}
-        <button class="back-button" id="shoppingBack">← 홈으로</button>
+      <main class="shell" data-page="kitchen">
+        ${appHeader("kitchen")}
+        ${subNav("kitchen", activeTab)}
 
         <header class="page-header">
           <div class="eyebrow">OUR FAMILY KITCHEN</div>
-          <h1>🛒 장보기 & 냉장고</h1>
-          <div class="tab-menu">
-            <button type="button" class="soft-button" id="shoppingTab">🛒 장보기</button>
-            <button type="button" class="soft-button" id="fridgeTab">🧊 냉장고</button>
-            <button type="button" class="soft-button" id="eventTab">🏷️ 마트 행사</button>
-          </div>
-          <p>우리 가족의 식재료를 한곳에서 관리해요.</p>
+          <h1>🧊 냉장고·장</h1>
+          <p>냉장실 · 냉동실 · 장보기를 한곳에서 관리해요.</p>
         </header>
 
-        <section class="card" id="shoppingSection">
-          <h2>🛒 장보기 목록</h2>
-          <form id="shoppingForm">
-            <input id="shoppingName" placeholder="살 물건을 입력해 줘" required />
-            <button class="primary" type="submit">+ 장보기 추가</button>
-          </form>
+        <div class="tab-menu" id="kitchenCounts">
+          ${["fridge", "freezer", "shopping"].map(tab => `
+            <button type="button" class="soft-button${activeTab === tab ? " on" : ""}"
+              data-subtab="kitchen" data-sub="${tab}">
+              ${iconOf[tab]} ${labelOf[tab]} ${listOf(tab).length}
+            </button>`).join("")}
+        </div>
 
-          <div id="shoppingList">
-            ${items.shopping.map((item, index) => `
-              <div class="growth-record">
-                <label>
-                  <input type="checkbox" data-check-shopping="${index}"
-                    ${item.done ? "checked" : ""}>
-                  <span style="${item.done ? "text-decoration:line-through;color:#a8988a" : ""}">
-                    ${escapeText(item.name)}
-                  </span>
-                </label>
-               <button class="ghost" data-delete-shopping="${index}">삭제</button>
-              </div>
-            `).join("") || "<p>아직 장보기 목록이 없어요.</p>"}
-          </div>
-        </section>
+        ${activeTab === "shopping" ? shoppingHtml() : storageHtml(activeTab)}
+      </main>`;
 
-        <section class="card" id="fridgeSection">
-          <h2>🧊 냉장고 식재료</h2>
-          <form id="fridgeForm">
-            <input id="fridgeName" placeholder="식재료 이름" required />
-            <button class="primary" type="submit">+ 식재료 등록</button>
-          </form>
-
-          <div id="fridgeList">
-            ${items.fridge.map((item, index) => `
-              <div class="growth-record">
-                <strong>${escapeText(item.name)}</strong>
-                <button class="ghost" data-delete-fridge="${index}">삭제</button>
-              </div>
-            `).join("") || "<p>등록된 식재료가 없어요.</p>"}
-          </div>
-        </section>
-        <section class="card" id="eventSection">
-  <h2>🏷️ 이번 주 마트 행사</h2>
-  <p>놓치고 싶지 않은 할인 상품과 쿠폰을 기록해 둬.</p>
-
-  <form id="eventForm">
-    <label>마트 이름
-      <input id="eventShop" placeholder="예: 이마트, 홈플러스" required>
-    </label>
-
-    <label>행사 상품
-      <input id="eventName" placeholder="예: 계란 30구" required>
-    </label>
-
-    <label>할인 가격 (원)
-      <input id="eventPrice" type="number" min="0" placeholder="예: 5980" required>
-    </label>
-
-    <label>행사 기간
-      <input id="eventDate" placeholder="예: 11/12~11/18">
-    </label>
-
-    <label>쿠폰 및 메모
-      <textarea id="eventMemo" rows="2" placeholder="쿠폰 사용 조건이나 할인 정보"></textarea>
-    </label>
-
-    <button class="primary" type="submit">+ 행사 기록 저장</button>
-  </form>
-
-  <div id="eventList"></div>
-</section>
-      </main>
-    `;
-
-    document.querySelector("#shoppingBack").onclick = renderHome;
-    document.querySelector("#eventList").innerHTML =
-  items.events.map((item, index) => `
-    <div class="event-record">
-      <strong>${escapeText(item.shop)} · ${escapeText(item.name)}</strong>
-      <p>할인 가격: ${Number(item.price).toLocaleString("ko-KR")}원</p>
-      ${item.date ? `<p>행사 기간: ${escapeText(item.date)}</p>` : ""}
-      ${item.memo ? `<p>메모: ${escapeText(item.memo)}</p>` : ""}
-     <button class="ghost" data-delete-event="${index}">삭제</button>
-    </div>
-  `).join("") || "<p>아직 등록된 행사가 없어.</p>";
-
-// 탭 전환
-const shoppingSection = document.querySelector("#shoppingSection");
-const fridgeSection = document.querySelector("#fridgeSection");
-const eventSection = document.querySelector("#eventSection");
-
-function showTab(section) {
-  shoppingSection.style.display = section === "shopping" ? "" : "none";
-  fridgeSection.style.display = section === "fridge" ? "" : "none";
-  eventSection.style.display = section === "event" ? "" : "none";
-
-  ["shopping", "fridge", "event"].forEach(name => {
-    const button = document.querySelector(`#${name}Tab`);
-    if (button) button.classList.toggle("on", name === section);
-  });
-}
-
-document.querySelector("#shoppingTab").onclick = () => {
-  activeTab = "shopping";
-  showTab("shopping");
-};
-
-document.querySelector("#fridgeTab").onclick = () => {
-  activeTab = "fridge";
-  showTab("fridge");
-};
-
-document.querySelector("#eventTab").onclick = () => {
-  activeTab = "event";
-  showTab("event");
-};
-    
-    // 마트 행사 저장
-document.querySelector("#eventForm").onsubmit = async event => {
-  event.preventDefault();
-
-  const shop = document.querySelector("#eventShop").value.trim();
-  const name = document.querySelector("#eventName").value.trim();
-  const price = Number(document.querySelector("#eventPrice").value);
-  const date = document.querySelector("#eventDate").value.trim();
-  const memo = document.querySelector("#eventMemo").value.trim();
-
-  if (!shop || !name || document.querySelector("#eventPrice").value === "") {
-    return alert("마트 이름, 상품명, 가격을 입력해 줘.");
+    bindKitchen();
   }
 
-  items.events.unshift({ shop, name, price, date, memo });
+  function bindKitchen() {
+    const main = app.querySelector('[data-page="kitchen"]');
+    if (!main) return;
 
-  if (await saveItems()) {
-  alert("마트 행사 기록을 저장했어! ❤️");
-  activeTab = "event";
+    main.addEventListener("submit", async event => {
+      if (event.target.closest("#fridgeForm")) {
+        event.preventDefault();
+        const name = main.querySelector("#fridgeName").value.trim();
+        if (!name) return;
+        listOf(activeTab).push({ name, done: false });
+        if (await saveItems()) render();
+        return;
+      }
+
+      if (event.target.closest("#shoppingForm")) {
+        event.preventDefault();
+        const name = main.querySelector("#shoppingName").value.trim();
+        if (!name) return;
+        items.shopping.push({ name, done: false });
+        if (await saveItems()) render();
+      }
+    });
+
+    main.addEventListener("change", async event => {
+      const fridgeCheck = event.target.closest("[data-check-fridge]");
+      if (fridgeCheck) {
+        const index = Number(fridgeCheck.dataset.checkFridge);
+        const list = listOf(activeTab);
+        if (!list[index]) return;
+        list[index].done = fridgeCheck.checked;
+        if (await saveItems()) render();
+        return;
+      }
+
+      const shoppingCheck = event.target.closest("[data-check-shopping]");
+      if (shoppingCheck) {
+        const index = Number(shoppingCheck.dataset.checkShopping);
+        if (!items.shopping[index]) return;
+        items.shopping[index].done = shoppingCheck.checked;
+        if (await saveItems()) render();
+      }
+    });
+
+    main.addEventListener("click", async event => {
+      const move = event.target.closest("[data-move-fridge]");
+      if (move) {
+        const index = Number(move.dataset.moveFridge);
+        const from = listOf(activeTab);
+        const item = from[index];
+        if (!item) return;
+        from.splice(index, 1);
+        const to = activeTab === "fridge" ? items.freezer : items.fridge;
+        to.push({ name: item.name, done: false });
+        if (await saveItems()) render();
+        return;
+      }
+
+      const del = event.target.closest("[data-delete-fridge]");
+      if (del) {
+        listOf(activeTab).splice(Number(del.dataset.deleteFridge), 1);
+        if (await saveItems()) render();
+        return;
+      }
+
+      const adopt = event.target.closest("[data-adopt-shopping]");
+      if (adopt) {
+        const index = Number(adopt.dataset.adoptShopping);
+        const item = items.shopping[index];
+        if (!item) return;
+        items.fridge.push({ name: item.name, done: false });
+        items.shopping.splice(index, 1);
+        if (await saveItems()) render();
+        return;
+      }
+
+      const delShopping = event.target.closest("[data-delete-shopping]");
+      if (delShopping) {
+        items.shopping.splice(Number(delShopping.dataset.deleteShopping), 1);
+        if (await saveItems()) render();
+      }
+    });
+  }
+
   render();
 }
-};
 
-// 마트 행사 삭제
-document.querySelectorAll("[data-delete-event]").forEach(button => {
-  button.onclick = async () => {
-    items.events.splice(Number(button.dataset.deleteEvent), 1);
 
-    if (await saveItems()) {
-      render();
+// 알뜰 > 마트행사: shopping-fridge 키 안의 events를 읽고 쓴다(웹·미니앱 공통 데이터).
+async function openMartEvents() {
+  tabSubs.savings = "events";
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    alert("로그인이 필요해요.");
+    return;
+  }
+
+  const key = "shopping-fridge";
+  const { data, error } = await supabase
+    .from("family_data")
+    .select("value")
+    .eq("family_id", currentFamilyId)
+    .eq("key", key)
+    .maybeSingle();
+
+  if (error) {
+    alert("마트 행사를 불러오지 못했어요: " + error.message);
+    return;
+  }
+
+  let store = data?.value && typeof data.value === "object" ? data.value : {};
+  store.shopping = Array.isArray(store.shopping) ? store.shopping : [];
+  store.fridge = Array.isArray(store.fridge) ? store.fridge : [];
+  store.freezer = Array.isArray(store.freezer) ? store.freezer : [];
+  store.events = Array.isArray(store.events) ? store.events : [];
+
+  async function persist() {
+    const { error } = await supabase
+      .from("family_data")
+      .upsert({
+        user_id: user.id,
+        family_id: currentFamilyId,
+        key,
+        value: store,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "family_id,key" });
+
+    if (error) {
+      alert("저장하지 못했어요: " + error.message);
+      return false;
     }
-  };
-});
-document.querySelector("#fridgeTab").onclick = () => showTab("fridge");
-document.querySelector("#eventTab").onclick = () => showTab("event");
+    return true;
+  }
 
-showTab(activeTab);
+  function render() {
+    app.innerHTML = `
+      <main class="shell" data-page="events">
+        ${appHeader("savings")}
+        ${subNav("savings", "events")}
+        <button class="back-button" id="eventBack">← 홈으로</button>
 
-    document.querySelector("#shoppingForm").onsubmit = async event => {
+        <header class="page-header">
+          <div class="eyebrow">MART EVENTS</div>
+          <h1>🏪 마트행사</h1>
+          <p>이번 주 마트 할인 상품과 쿠폰을 적어 두고, 장보기 목록으로 바로 넘겨요.</p>
+        </header>
+
+        <section class="card">
+          <div class="memo-head">
+            <div class="memo-title">
+              <div class="eyebrow">THIS WEEK</div>
+              <h2>🏷️ 행사 기록</h2>
+            </div>
+            <span class="memo-count">${store.events.length}건</span>
+          </div>
+
+          <form id="eventForm">
+            <label>마트 이름
+              <input id="eventShop" placeholder="예: 세일마트, 홈플러스" required>
+            </label>
+
+            <label>행사 상품
+              <input id="eventName" placeholder="예: 계란 30구" required>
+            </label>
+
+            <label>할인 가격 (원)
+              <input id="eventPrice" type="number" min="0" placeholder="예: 5980" required>
+            </label>
+
+            <label>행사 기간
+              <input id="eventDate" placeholder="예: 12/1~12/7">
+            </label>
+
+            <label>쿠폰 및 메모
+              <textarea id="eventMemo" rows="2" placeholder="쿠폰 사용 조건이나 할인 정보"></textarea>
+            </label>
+
+            <button class="primary" type="submit">+ 행사 기록 저장</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>🛍️ 저장한 행사</h2>
+          <div id="eventList">
+            ${store.events.map((item, index) => `
+              <div class="event-record">
+                <strong>${esc(item.shop)} · ${esc(item.name)}</strong>
+                <p>할인 가격: ${Number(item.price || 0).toLocaleString("ko-KR")}원</p>
+                ${item.date ? `<p>행사 기간: ${esc(item.date)}</p>` : ""}
+                ${item.memo ? `<p>메모: ${esc(item.memo)}</p>` : ""}
+                <div class="row-actions">
+                  <button type="button" class="ghost" data-add-shopping="${index}">🛒 장보기에 담기</button>
+                  <button type="button" class="ghost" data-delete-event="${index}">삭제</button>
+                </div>
+              </div>
+            `).join("") || "<p>아직 등록된 행사가 없어요.</p>"}
+          </div>
+        </section>
+      </main>`;
+
+    const main = app.querySelector('[data-page="events"]');
+    document.querySelector("#eventBack").onclick = renderHome;
+
+    document.querySelector("#eventForm").onsubmit = async event => {
       event.preventDefault();
-      const name = document.querySelector("#shoppingName").value.trim();
-      if (!name) return;
 
-      items.shopping.push({ name, done: false });
-      if (await saveItems()) render();
+      const shop = document.querySelector("#eventShop").value.trim();
+      const name = document.querySelector("#eventName").value.trim();
+      const priceInput = document.querySelector("#eventPrice");
+      const price = Number(priceInput.value);
+      const date = document.querySelector("#eventDate").value.trim();
+      const memo = document.querySelector("#eventMemo").value.trim();
+
+      if (!shop || !name || priceInput.value === "") {
+        alert("마트 이름, 상품명, 가격을 입력해 줘.");
+        return;
+      }
+
+      store.events.unshift({ shop, name, price, date, memo });
+      if (await persist()) render();
     };
 
-    document.querySelector("#fridgeForm").onsubmit = async event => {
-      event.preventDefault();
-      const name = document.querySelector("#fridgeName").value.trim();
-      if (!name) return;
+    main.addEventListener("click", async event => {
+      const add = event.target.closest("[data-add-shopping]");
+      if (add) {
+        const item = store.events[Number(add.dataset.addShopping)];
+        if (!item) return;
+        store.shopping.push({ name: `${item.shop} ${item.name}`.trim(), done: false });
+        if (await persist()) {
+          add.textContent = "담았어요 ✓";
+          add.disabled = true;
+        }
+        return;
+      }
 
-      items.fridge.push({ name });
-      if (await saveItems()) render();
-    };
-
-    document.querySelectorAll("[data-check-shopping]").forEach(button => {
-      button.onchange = async () => {
-        const index = Number(button.dataset.checkShopping);
-        items.shopping[index].done = button.checked;
-        if (await saveItems()) render();
-      };
-    });
-
-    document.querySelectorAll("[data-delete-shopping]").forEach(button => {
-      button.onclick = async () => {
-        items.shopping.splice(Number(button.dataset.deleteShopping), 1);
-        if (await saveItems()) render();
-      };
-    });
-
-    document.querySelectorAll("[data-delete-fridge]").forEach(button => {
-      button.onclick = async () => {
-        items.fridge.splice(Number(button.dataset.deleteFridge), 1);
-        if (await saveItems()) render();
-      };
+      const del = event.target.closest("[data-delete-event]");
+      if (del) {
+        const index = Number(del.dataset.deleteEvent);
+        if (!store.events[index]) return;
+        if (!confirm(`"${store.events[index].name}" 행사를 지울까요?`)) return;
+        store.events.splice(index, 1);
+        if (await persist()) render();
+      }
     });
   }
 
@@ -1807,7 +2130,7 @@ async function openHouseholdManagement() {
 
         <header class="page-header">
           <div class="eyebrow">OUR FAMILY HOME</div>
-          <h1>🏡 우리집 집안 관리</h1>
+          <h1>🧹 우리집 집안일</h1>
           <p>오늘 할 일을 하나씩 정리해 봐요.</p>
         </header>
 
@@ -2023,6 +2346,7 @@ function budgetItemRow(item) {
 }
 
 async function openBudget(monthParam) {
+  tabSubs.money = "budget";
   if (!currentFamilyId) {
     alert("가족 공간을 확인할 수 없어요.");
     return;
@@ -2141,8 +2465,9 @@ async function openBudget(monthParam) {
     : monthStart;
 
   app.innerHTML = `
-    <main class="shell">
-      ${appHeader("budget")}
+    <main class="shell" data-page="budget">
+      ${appHeader("money")}
+      ${subNav("money", "budget")}
       <button class="back-button" id="budgetBack">← 홈으로</button>
 
       <header class="page-header">
@@ -2678,6 +3003,7 @@ async function openBudgetMonth(month) {
 }
 // ===== 카드 / 멤버십 관리 =====
 async function openCardsMembership() {
+  tabSubs.money = "cards";
   const key = "cards-memberships-v1";
   const data = await loadSection(key);
   if (data === undefined) return;
@@ -2904,8 +3230,9 @@ async function openCardsMembership() {
 
   function render() {
     app.innerHTML = `
-      <main class="shell">
-        ${appHeader("cards")}
+      <main class="shell" data-page="cards">
+        ${appHeader("money")}
+        ${subNav("money", "cards")}
 
         <div class="page-section">
         <div class="section-heading">
@@ -3132,6 +3459,7 @@ async function openCardsMembership() {
 
 
 async function openHotDeals() {
+  tabSubs.savings = "deals";
   const key = "hot-deals";
   const data = await loadSection(key);
   if (data === undefined) return;
@@ -3168,13 +3496,14 @@ async function openHotDeals() {
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     app.innerHTML = `
-      <main class="shell">
-        ${appHeader("deals")}
+      <main class="shell" data-page="deals">
+        ${appHeader("savings")}
+        ${subNav("savings", "deals")}
         <button class="back-button" id="hot-deals-back">← 홈으로</button>
 
         <section class="card">
           <div class="eyebrow">OUR FAMILY HOT DEALS</div>
-          <h2>🔥 핫딜정리</h2>
+          <h2>🔥 핫딜기록</h2>
           <p>우리 가족 알뜰 쇼핑 기록</p>
 
           <form id="hot-deal-form">
@@ -3361,6 +3690,7 @@ if (import.meta.env.DEV) {
     renderLogin,
     openSection,
     openSectionByName: openSection,
+    openTab,
     setSession(user = { id: "preview-user" }, familyId = "preview-family") {
       currentUser = user;
       currentFamilyId = familyId;

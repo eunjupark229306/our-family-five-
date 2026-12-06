@@ -219,15 +219,35 @@ var sections = [
   ["\u{1F3E1}", "\uC9D1\uC548 \uAD00\uB9AC", "\uC6B0\uB9AC \uC9D1 \uD560 \uC77C\uACFC \uAD00\uB9AC"]
 ];
 var navItems = [
-  { key: "home", icon: "\u{1F3E0}", label: "\uD648", title: null, sub: "\uC6B0\uB9AC\uC9D1 \uB2E4\uC12F\uC2DD\uAD6C" },
-  { key: "meal", icon: "\u{1F35A}", label: "\uC2DD\uB2E8", title: "\uC2DD\uB2E8 & \uAE09\uC2DD\uD45C", sub: "\uC774\uBC88 \uB2EC \uC2DD\uB2E8\uACFC \uAE09\uC2DD\uD45C" },
-  { key: "shopping", icon: "\u{1F6D2}", label: "\uC7A5\uBCF4\uAE30", title: "\uC7A5\uBCF4\uAE30 / \uB0C9\uC7A5\uACE0 \uC7AC\uB8CC", sub: "\uC7A5\uBCF4\uAE30 \xB7 \uB0C9\uC7A5\uACE0 \xB7 \uB9C8\uD2B8 \uD589\uC0AC" },
-  { key: "coupons", icon: "\u{1F3AB}", label: "\uCFE0\uD3F0", title: "\uCFE0\uD3F0 \uBAA9\uB85D", sub: "\uB0B4\uAC00 \uAC00\uC9C4 \uD560\uC778\uCFE0\uD3F0" },
-  { key: "deals", icon: "\u{1F525}", label: "\uD56B\uB51C", title: "\uD56B\uB51C\uC815\uB9AC", sub: "\uC54C\uB730 \uC1FC\uD551 \uAE30\uB85D" },
-  { key: "cards", icon: "\u{1F4B3}", label: "\uCE74\uB4DC", title: "\uCE74\uB4DC/\uBA64\uBC84\uC2ED", sub: "\uCE74\uB4DC \uD61C\uD0DD \xB7 \uBA64\uBC84\uC2ED" },
-  { key: "budget", icon: "\u{1F4B0}", label: "\uAC00\uACC4\uBD80", title: "\uAC00\uACC4\uBD80", sub: "\uC218\uC785\uACFC \uC9C0\uCD9C" },
-  { key: "house", icon: "\u{1F3E1}", label: "\uC9D1\uC548", title: "\uC9D1\uC548 \uAD00\uB9AC", sub: "\uC6B0\uB9AC \uC9D1 \uD560 \uC77C" }
+  { key: "home", icon: "\u{1F3E0}", label: "\uD648", sub: "\uC6B0\uB9AC\uC9D1 \uB2E4\uC12F\uC2DD\uAD6C" },
+  { key: "meal", icon: "\u{1F35A}", label: "\uC2DD\uB2E8", sub: "\uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8 \xB7 \uAE30\uAD00 \uAE09\uC2DD\uD45C" },
+  { key: "kitchen", icon: "\u{1F9CA}", label: "\uB0C9\uC7A5\uACE0\xB7\uC7A5", sub: "\uB0C9\uC7A5\uC2E4 \xB7 \uB0C9\uB3D9\uC2E4 \xB7 \uC7A5\uBCF4\uAE30" },
+  { key: "savings", icon: "\u{1F525}", label: "\uC54C\uB730", sub: "\uCFE0\uD3F0 \xB7 \uB9C8\uD2B8\uD589\uC0AC \xB7 \uD56B\uB51C" },
+  { key: "money", icon: "\u{1F4B0}", label: "\uB3C8\uAD00\uB9AC", sub: "\uAC00\uACC4\uBD80 \xB7 \uCE74\uB4DC" },
+  { key: "house", icon: "\u{1F9F9}", label: "\uC9D1\uC548\uC77C", sub: "\uC6B0\uB9AC \uC9D1 \uD560 \uC77C" }
 ];
+var tabSubs = { kitchen: "fridge", savings: "coupons", money: "budget" };
+var subNavItems = {
+  kitchen: [["fridge", "\u{1F9CA}", "\uB0C9\uC7A5\uC2E4"], ["freezer", "\u2744\uFE0F", "\uB0C9\uB3D9\uC2E4"], ["shopping", "\u{1F6D2}", "\uC7A5\uBCF4\uAE30"]],
+  savings: [["coupons", "\u{1F3AB}", "\uCFE0\uD3F0\uD568"], ["events", "\u{1F3EA}", "\uB9C8\uD2B8\uD589\uC0AC"], ["deals", "\u{1F525}", "\uD56B\uB51C\uAE30\uB85D"]],
+  money: [["budget", "\u{1F4B0}", "\uAC00\uACC4\uBD80"], ["cards", "\u{1F4B3}", "\uCE74\uB4DC"]]
+};
+function navItem(key) {
+  return navItems.find((item) => item.key === key) || null;
+}
+function subNav(activeKey, current) {
+  const items = subNavItems[activeKey];
+  if (!items) return "";
+  return `
+    <nav class="subnav" aria-label="\uD558\uC704 \uD654\uBA74">
+      ${items.map(([key, icon, label]) => `
+        <button type="button" class="subnav-btn${key === current ? " on" : ""}"
+          data-subtab="${esc(activeKey)}" data-sub="${esc(key)}"
+          ${key === current ? 'aria-current="true"' : ""}>
+          <span class="subnav-ic" aria-hidden="true">${icon}</span><span>${label}</span>
+        </button>`).join("")}
+    </nav>`;
+}
 function appHeader(activeKey = "home", subtitle = "") {
   const current = navItems.find((item) => item.key === activeKey) || null;
   return `
@@ -243,7 +263,7 @@ function appHeader(activeKey = "home", subtitle = "") {
       <nav class="qtabs" aria-label="\uBE60\uB978 \uC774\uB3D9">
         ${navItems.map((item) => `
           <button type="button" class="qtab${current && item.key === current.key ? " on" : ""}"
-            data-nav="${esc(item.title || "")}"
+            data-nav="${esc(item.key)}"
             ${current && item.key === current.key ? 'aria-current="page"' : ""}>
             <span class="qtab-ic" aria-hidden="true">${item.icon}</span>
             <span class="qtab-label">${item.label}</span>
@@ -253,11 +273,14 @@ function appHeader(activeKey = "home", subtitle = "") {
     </header>`;
 }
 app.addEventListener("click", async (event) => {
+  const subButton = event.target.closest("[data-subtab]");
+  if (subButton) {
+    openTab(subButton.dataset.subtab, subButton.dataset.sub);
+    return;
+  }
   const tab = event.target.closest("[data-nav]");
   if (tab) {
-    const title = tab.dataset.nav;
-    if (!title) renderHome();
-    else openSection(title);
+    openTab(tab.dataset.nav || "home");
     return;
   }
   if (event.target.closest("[data-logout]")) {
@@ -431,6 +454,19 @@ async function renderHome() {
         </div>
       </section>
 
+      <section class="card home-today">
+        <div class="memo-head">
+          <div class="memo-title">
+            <div class="eyebrow">TODAY</div>
+            <h2>\u2600\uFE0F \uC624\uB298 \uC694\uC57D</h2>
+          </div>
+          <span class="memo-count" id="today-date"></span>
+        </div>
+        <div class="today-grid" id="today-grid">
+          <div class="today-loading">\uC624\uB298 \uAC83\uB4E4\uC744 \uBAA8\uC73C\uB294 \uC911\u2026</div>
+        </div>
+      </section>
+
       <section class="card home-memo">
         <div class="memo-head">
           <div class="memo-title">
@@ -451,6 +487,18 @@ async function renderHome() {
 
         <div class="memo-list" id="memo-list">
           <div class="memo-empty">\uBA54\uBAA8\uB97C \uBD88\uB7EC\uC624\uB294 \uC911\u2026</div>
+        </div>
+      </section>
+
+      <section class="card home-quick">
+        <div class="eyebrow">QUICK MOVE</div>
+        <h2>\uBE60\uB978 \uC774\uB3D9</h2>
+        <div class="quick-grid">
+          ${navItems.filter((item) => item.key !== "home").map((item) => `
+            <button type="button" class="quick-card" data-nav="${esc(item.key)}">
+              <span class="quick-ic" aria-hidden="true">${item.icon}</span>
+              <span class="quick-name">${esc(item.label)}</span>
+            </button>`).join("")}
         </div>
       </section>
 
@@ -574,16 +622,108 @@ async function renderHome() {
     }
   });
   await loadMemos();
+  await loadHomeToday();
 }
+async function loadHomeToday() {
+  const grid = document.querySelector("#today-grid");
+  if (!grid) return;
+  const now = /* @__PURE__ */ new Date();
+  const today = dateKey(now);
+  const month = monthKey(now);
+  const dayLabel = `${now.getMonth() + 1}\uC6D4 ${now.getDate()}\uC77C`;
+  const stamp = document.querySelector("#today-date");
+  if (stamp) stamp.textContent = dayLabel;
+  const pick = (result) => result && result.ok ? result.value : null;
+  const [shoppingRes, couponsRes, houseRes, familyMealRes] = await Promise.all([
+    readSection("shopping-fridge"),
+    readSection(COUPON_KEY),
+    readSection("household-management"),
+    readSection(`meal-calendar-family-${month}`)
+  ]);
+  if (!grid.isConnected) return;
+  const shopping = pick(shoppingRes) || {};
+  const shoppingOpen = (Array.isArray(shopping.shopping) ? shopping.shopping : []).filter((item) => !item.done).length;
+  const fridgeCount = (Array.isArray(shopping.fridge) ? shopping.fridge : []).filter((item) => !item.done).length;
+  const freezerCount = (Array.isArray(shopping.freezer) ? shopping.freezer : []).filter((item) => !item.done).length;
+  let couponStore = pick(couponsRes);
+  if (!couponListOf(couponStore) || !couponListOf(couponStore).length) {
+    couponStore = pick(await readSection(COUPON_FALLBACK_KEY)) || couponStore;
+  }
+  const coupons = (couponListOf(couponStore) || []).filter((coupon) => couponStatus(coupon) === "available");
+  const soonCoupons = coupons.filter((coupon) => {
+    const left = couponDaysLeft(coupon.expiresAt);
+    return left !== null && left >= 0 && left <= 3;
+  }).length;
+  const tasks = (pick(houseRes)?.tasks || []).filter((task) => !task.done).length;
+  let meal = pick(familyMealRes)?.records?.[today] || null;
+  if (!meal || !meal.breakfast && !meal.lunch && !meal.dinner) {
+    const [kinderRes, daycareRes] = await Promise.all([
+      readSection(`meal-calendar-kindergarten-${month}`),
+      readSection(`meal-calendar-daycare-${month}`)
+    ]);
+    meal = pick(kinderRes)?.records?.[today] || pick(daycareRes)?.records?.[today] || meal;
+  }
+  if (!grid.isConnected) return;
+  const mealText = meal ? meal.dinner || meal.lunch || meal.breakfast || "\uC544\uC9C1 \uC5C6\uC5B4\uC694" : "\uC544\uC9C1 \uC5C6\uC5B4\uC694";
+  let budgetLeft = null;
+  try {
+    const { data: rows2, error } = await supabase.from("budget_transactions").select("type,amount,transaction_date").eq("family_id", currentFamilyId).gte("transaction_date", `${month}-01`);
+    if (!error && Array.isArray(rows2)) {
+      const spent = rows2.filter((row) => row.type === "expense" && String(row.transaction_date || "").slice(0, 7) === month).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+      budgetLeft = BUDGET_MONTHLY_FALLBACK - spent;
+    }
+  } catch (error) {
+    budgetLeft = null;
+  }
+  if (!grid.isConnected) return;
+  const stat = (key, sub, icon, main, label) => `
+    <button type="button" class="today-stat" data-nav="${esc(key)}"${sub ? ` data-subtab="${esc(key)}" data-sub="${esc(sub)}"` : ""}>
+      <span class="today-ic" aria-hidden="true">${icon}</span>
+      <span class="today-body"><b>${esc(main)}</b><small>${esc(label)}</small></span>
+    </button>`;
+  grid.innerHTML = [
+    stat("meal", "", "\u{1F35A}", mealText, "\uC624\uB298 \uC800\uB141"),
+    stat("kitchen", "shopping", "\u{1F6D2}", `${shoppingOpen}\uAC1C`, "\uC7A5\uBCFC \uAC83"),
+    stat("kitchen", "fridge", "\u{1F9CA}", `\uB0C9\uC7A5 ${fridgeCount} \xB7 \uB0C9\uB3D9 ${freezerCount}`, "\uB0C9\uC7A5\uC2E4 \xB7 \uB0C9\uB3D9\uC2E4"),
+    stat("savings", "coupons", "\u{1F3AB}", `${coupons.length}\uC7A5${soonCoupons ? ` \xB7 ${soonCoupons}\uC7A5 \uC784\uBC15` : ""}`, "\uC4F8 \uC218 \uC788\uB294 \uCFE0\uD3F0"),
+    stat("house", "", "\u{1F9F9}", `${tasks}\uAC1C`, "\uC9D1\uC548\uC77C \uB0A8\uC74C"),
+    stat("money", "budget", "\u{1F4B0}", budgetLeft === null ? "\uAC00\uACC4\uBD80\uC5D0\uC11C" : budgetWon(budgetLeft), "\uC774\uBC88 \uB2EC \uB0A8\uC740 \uC608\uC0B0")
+  ].join("");
+}
+async function openTab(key, sub) {
+  if (!key || key === "home") return renderHome();
+  if (key === "meal") return openMealPlan();
+  if (key === "kitchen") return openShoppingFridge(sub || tabSubs.kitchen);
+  if (key === "savings") return openSavings(sub || tabSubs.savings);
+  if (key === "money") return openMoney(sub || tabSubs.money);
+  if (key === "house") return openHouseholdManagement();
+  return renderHome();
+}
+function openSavings(sub) {
+  tabSubs.savings = sub === "events" || sub === "deals" ? sub : "coupons";
+  if (tabSubs.savings === "events") return openMartEvents();
+  if (tabSubs.savings === "deals") return openHotDeals();
+  return openCoupons();
+}
+function openMoney(sub) {
+  tabSubs.money = sub === "cards" ? "cards" : "budget";
+  return tabSubs.money === "cards" ? openCardsMembership() : openBudget();
+}
+var LEGACY_SECTIONS = {
+  "\uC2DD\uB2E8 & \uAE09\uC2DD\uD45C": ["meal"],
+  "\uC7A5\uBCF4\uAE30 / \uB0C9\uC7A5\uACE0 \uC7AC\uB8CC": ["kitchen", "fridge"],
+  "\uCFE0\uD3F0 \uBAA9\uB85D": ["savings", "coupons"],
+  "\uD56B\uB51C\uC815\uB9AC": ["savings", "deals"],
+  "\uCE74\uB4DC/\uBA64\uBC84\uC2ED": ["money", "cards"],
+  "\uAC00\uACC4\uBD80": ["money", "budget"],
+  "\uC9D1\uC548 \uAD00\uB9AC": ["house"]
+};
 async function openSection(title) {
+  if (!title || title === "\uD648") return renderHome();
+  if (navItem(title)) return openTab(title);
+  const mapped = LEGACY_SECTIONS[title];
+  if (mapped) return openTab(mapped[0], mapped[1]);
   history.pushState({ jeongFamilyPage: "menu" }, "", location.href);
-  if (title === "\uC2DD\uB2E8 & \uAE09\uC2DD\uD45C") return openMealPlan();
-  if (title === "\uCFE0\uD3F0 \uBAA9\uB85D") return openCoupons();
-  if (title === "\uC7A5\uBCF4\uAE30 / \uB0C9\uC7A5\uACE0 \uC7AC\uB8CC") return openShoppingFridge();
-  if (title === "\uC9D1\uC548 \uAD00\uB9AC") return openHouseholdManagement();
-  if (title === "\uD56B\uB51C\uC815\uB9AC") return openHotDeals();
-  if (title === "\uCE74\uB4DC/\uBA64\uBC84\uC2ED") return openCardsMembership();
-  if (title === "\uAC00\uACC4\uBD80") return openBudget();
   const data = await loadSection(title);
   if (data === void 0) return;
   app.innerHTML = `
@@ -1109,6 +1249,7 @@ function couponListOf(value) {
   return store2 && Array.isArray(store2.coupons) ? store2.coupons : null;
 }
 async function openCoupons() {
+  tabSubs.savings = "coupons";
   let saved = await loadSection(COUPON_KEY);
   if (saved === void 0) return;
   let activeKey = COUPON_KEY;
@@ -1260,12 +1401,13 @@ async function openCoupons() {
     const emptyBox = coupons.length ? `<div class="coupon-empty">${filter === "all" ? "" : esc(COUPON_TYPES[filter].label) + " "}\uCFE0\uD3F0\uC774 \uC544\uC9C1 \uC5C6\uC5B4\uC694.<br>+ \uCFE0\uD3F0 \uCD94\uAC00\uB85C \uB2F4\uC544 \uB458 \uC218 \uC788\uC5B4\uC694.</div>` : `<div class="coupon-empty">\uC544\uC9C1 \uB2F4\uC544 \uB454 \uCFE0\uD3F0\uC774 \uC5C6\uC5B4\uC694.<br>\uBC1B\uC740 \uCFE0\uD3F0\uC744 <b>+ \uCFE0\uD3F0 \uCD94\uAC00</b>\uB85C \uD558\uB098\uC529 \uBAA8\uC544 \uBD10\uC694 \u{1F3AB}</div>`;
     app.innerHTML = `
       <main class="shell" data-page="coupons">
-        ${appHeader("coupons")}
+        ${appHeader("savings")}
+        ${subNav("savings", "coupons")}
         <button class="back-button" id="couponBack">\u2190 \uD648\uC73C\uB85C</button>
 
         <header class="page-header">
           <div class="eyebrow">MY COUPONS</div>
-          <h1>\u{1F3AB} \uCFE0\uD3F0 \uBAA9\uB85D</h1>
+          <h1>\u{1F3AB} \uCFE0\uD3F0\uD568</h1>
           <p>\uBC1B\uC544 \uB454 \uD560\uC778\uCFE0\uD3F0\uC744 \uC624\uD504\uB77C\uC778\xB7\uC628\uB77C\uC778\xB7\uD589\uC0AC\uB85C \uB098\uB220\uC11C \uBD10\uC694.</p>
         </header>
 
@@ -1445,21 +1587,25 @@ async function openCoupons() {
   }
   render();
 }
-async function openShoppingFridge() {
+async function openShoppingFridge(sub = "fridge") {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     alert("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD574\uC694.");
     return;
   }
+  tabSubs.kitchen = sub === "freezer" || sub === "shopping" ? sub : "fridge";
+  let activeTab = tabSubs.kitchen;
   const key = "shopping-fridge";
   const { data, error } = await supabase.from("family_data").select("value").eq("family_id", currentFamilyId).eq("key", key).maybeSingle();
   if (error) {
     alert("\uB370\uC774\uD130\uB97C \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
     return;
   }
-  let items = data?.value || { shopping: [], fridge: [] };
-  let activeTab = "shopping";
-  items.events = items.events || [];
+  let items = data?.value && typeof data.value === "object" ? data.value : {};
+  items.shopping = Array.isArray(items.shopping) ? items.shopping : [];
+  items.fridge = Array.isArray(items.fridge) ? items.fridge : [];
+  items.freezer = Array.isArray(items.freezer) ? items.freezer : [];
+  items.events = Array.isArray(items.events) ? items.events : [];
   function escapeText(value) {
     return String(value ?? "").replace(/[&<>"']/g, (char) => ({
       "&": "&amp;",
@@ -1487,188 +1633,318 @@ async function openShoppingFridge() {
     }
     return true;
   }
+  const listOf = (tab) => tab === "fridge" ? items.fridge : tab === "freezer" ? items.freezer : items.shopping;
+  const labelOf = { fridge: "\uB0C9\uC7A5\uC2E4", freezer: "\uB0C9\uB3D9\uC2E4", shopping: "\uC7A5\uBCF4\uAE30" };
+  const iconOf = { fridge: "\u{1F9CA}", freezer: "\u2744\uFE0F", shopping: "\u{1F6D2}" };
+  function storageHtml(tab) {
+    const list = listOf(tab);
+    const label = labelOf[tab];
+    const openCount = list.filter((item) => !item.done).length;
+    return `
+      <section class="card" id="storageSection">
+        <div class="memo-head">
+          <div class="memo-title">
+            <div class="eyebrow">${tab === "fridge" ? "FRIDGE" : "FREEZER"}</div>
+            <h2>${iconOf[tab]} ${label} \uC2DD\uC7AC\uB8CC</h2>
+          </div>
+          <span class="memo-count">${openCount}\uAC1C${list.length !== openCount ? ` \xB7 \uB2E4 \uC4F4 ${list.length - openCount}\uAC1C` : ""}</span>
+        </div>
+        <p class="memo-hint">\uB123\uC5B4 \uB454 \uAC83\uC744 \uC801\uC5B4 \uB450\uACE0, \uB2E4 \uC4F0\uBA74 \uCCB4\uD06C\uD574\uC694.</p>
+
+        <form id="fridgeForm" class="inline-form">
+          <input id="fridgeName" placeholder="${label}\uC5D0 \uB123\uC744 \uC2DD\uC7AC\uB8CC \uC774\uB984" required />
+          <button class="primary" type="submit">+ ${label}</button>
+        </form>
+
+        <div id="fridgeList">
+          ${list.map((item, index) => `
+            <div class="growth-record">
+              <label>
+                <input type="checkbox" data-check-fridge="${index}" ${item.done ? "checked" : ""}>
+                <span style="${item.done ? "text-decoration:line-through;color:#a8988a" : ""}">
+                  ${escapeText(item.name)}
+                </span>
+              </label>
+              <div class="row-actions">
+                <button type="button" class="ghost" data-move-fridge="${index}">
+                  ${tab === "fridge" ? "\u2744\uFE0F \uB0C9\uB3D9\uC2E4\uB85C" : "\u{1F9CA} \uB0C9\uC7A5\uC2E4\uB85C"}
+                </button>
+                <button type="button" class="ghost" data-delete-fridge="${index}">\uC0AD\uC81C</button>
+              </div>
+            </div>
+          `).join("") || `<p>${label}\uC5D0 \uB123\uC5B4 \uB454 \uC2DD\uC7AC\uB8CC\uAC00 \uC5C6\uC5B4\uC694.</p>`}
+        </div>
+      </section>`;
+  }
+  function shoppingHtml() {
+    return `
+      <section class="card" id="shoppingSection">
+        <div class="memo-head">
+          <div class="memo-title">
+            <div class="eyebrow">SHOPPING LIST</div>
+            <h2>\u{1F6D2} \uC7A5\uBCF4\uAE30 \uBAA9\uB85D</h2>
+          </div>
+          <span class="memo-count">${items.shopping.filter((item) => !item.done).length}\uAC1C \uB0A8\uC74C</span>
+        </div>
+
+        <form id="shoppingForm" class="inline-form">
+          <input id="shoppingName" placeholder="\uC0B4 \uBB3C\uAC74\uC744 \uC785\uB825\uD574 \uC918" required />
+          <button class="primary" type="submit">+ \uCD94\uAC00</button>
+        </form>
+
+        <div id="shoppingList">
+          ${items.shopping.map((item, index) => `
+            <div class="growth-record">
+              <label>
+                <input type="checkbox" data-check-shopping="${index}"
+                  ${item.done ? "checked" : ""}>
+                <span style="${item.done ? "text-decoration:line-through;color:#a8988a" : ""}">
+                  ${escapeText(item.name)}
+                </span>
+              </label>
+              <div class="row-actions">
+                ${item.done ? `<button type="button" class="ghost" data-adopt-shopping="${index}">\u{1F9CA} \uB0C9\uC7A5\uC2E4\uB85C</button>` : ""}
+                <button type="button" class="ghost" data-delete-shopping="${index}">\uC0AD\uC81C</button>
+              </div>
+            </div>
+          `).join("") || "<p>\uC544\uC9C1 \uC7A5\uBCF4\uAE30 \uBAA9\uB85D\uC774 \uC5C6\uC5B4\uC694.</p>"}
+        </div>
+      </section>`;
+  }
   function render() {
     app.innerHTML = `
-      <main class="shell">
-        ${appHeader("shopping")}
-        <button class="back-button" id="shoppingBack">\u2190 \uD648\uC73C\uB85C</button>
+      <main class="shell" data-page="kitchen">
+        ${appHeader("kitchen")}
+        ${subNav("kitchen", activeTab)}
 
         <header class="page-header">
           <div class="eyebrow">OUR FAMILY KITCHEN</div>
-          <h1>\u{1F6D2} \uC7A5\uBCF4\uAE30 & \uB0C9\uC7A5\uACE0</h1>
-          <div class="tab-menu">
-            <button type="button" class="soft-button" id="shoppingTab">\u{1F6D2} \uC7A5\uBCF4\uAE30</button>
-            <button type="button" class="soft-button" id="fridgeTab">\u{1F9CA} \uB0C9\uC7A5\uACE0</button>
-            <button type="button" class="soft-button" id="eventTab">\u{1F3F7}\uFE0F \uB9C8\uD2B8 \uD589\uC0AC</button>
-          </div>
-          <p>\uC6B0\uB9AC \uAC00\uC871\uC758 \uC2DD\uC7AC\uB8CC\uB97C \uD55C\uACF3\uC5D0\uC11C \uAD00\uB9AC\uD574\uC694.</p>
+          <h1>\u{1F9CA} \uB0C9\uC7A5\uACE0\xB7\uC7A5</h1>
+          <p>\uB0C9\uC7A5\uC2E4 \xB7 \uB0C9\uB3D9\uC2E4 \xB7 \uC7A5\uBCF4\uAE30\uB97C \uD55C\uACF3\uC5D0\uC11C \uAD00\uB9AC\uD574\uC694.</p>
         </header>
 
-        <section class="card" id="shoppingSection">
-          <h2>\u{1F6D2} \uC7A5\uBCF4\uAE30 \uBAA9\uB85D</h2>
-          <form id="shoppingForm">
-            <input id="shoppingName" placeholder="\uC0B4 \uBB3C\uAC74\uC744 \uC785\uB825\uD574 \uC918" required />
-            <button class="primary" type="submit">+ \uC7A5\uBCF4\uAE30 \uCD94\uAC00</button>
-          </form>
+        <div class="tab-menu" id="kitchenCounts">
+          ${["fridge", "freezer", "shopping"].map((tab) => `
+            <button type="button" class="soft-button${activeTab === tab ? " on" : ""}"
+              data-subtab="kitchen" data-sub="${tab}">
+              ${iconOf[tab]} ${labelOf[tab]} ${listOf(tab).length}
+            </button>`).join("")}
+        </div>
 
-          <div id="shoppingList">
-            ${items.shopping.map((item, index) => `
-              <div class="growth-record">
-                <label>
-                  <input type="checkbox" data-check-shopping="${index}"
-                    ${item.done ? "checked" : ""}>
-                  <span style="${item.done ? "text-decoration:line-through;color:#a8988a" : ""}">
-                    ${escapeText(item.name)}
-                  </span>
-                </label>
-               <button class="ghost" data-delete-shopping="${index}">\uC0AD\uC81C</button>
-              </div>
-            `).join("") || "<p>\uC544\uC9C1 \uC7A5\uBCF4\uAE30 \uBAA9\uB85D\uC774 \uC5C6\uC5B4\uC694.</p>"}
-          </div>
-        </section>
-
-        <section class="card" id="fridgeSection">
-          <h2>\u{1F9CA} \uB0C9\uC7A5\uACE0 \uC2DD\uC7AC\uB8CC</h2>
-          <form id="fridgeForm">
-            <input id="fridgeName" placeholder="\uC2DD\uC7AC\uB8CC \uC774\uB984" required />
-            <button class="primary" type="submit">+ \uC2DD\uC7AC\uB8CC \uB4F1\uB85D</button>
-          </form>
-
-          <div id="fridgeList">
-            ${items.fridge.map((item, index) => `
-              <div class="growth-record">
-                <strong>${escapeText(item.name)}</strong>
-                <button class="ghost" data-delete-fridge="${index}">\uC0AD\uC81C</button>
-              </div>
-            `).join("") || "<p>\uB4F1\uB85D\uB41C \uC2DD\uC7AC\uB8CC\uAC00 \uC5C6\uC5B4\uC694.</p>"}
-          </div>
-        </section>
-        <section class="card" id="eventSection">
-  <h2>\u{1F3F7}\uFE0F \uC774\uBC88 \uC8FC \uB9C8\uD2B8 \uD589\uC0AC</h2>
-  <p>\uB193\uCE58\uACE0 \uC2F6\uC9C0 \uC54A\uC740 \uD560\uC778 \uC0C1\uD488\uACFC \uCFE0\uD3F0\uC744 \uAE30\uB85D\uD574 \uB46C.</p>
-
-  <form id="eventForm">
-    <label>\uB9C8\uD2B8 \uC774\uB984
-      <input id="eventShop" placeholder="\uC608: \uC774\uB9C8\uD2B8, \uD648\uD50C\uB7EC\uC2A4" required>
-    </label>
-
-    <label>\uD589\uC0AC \uC0C1\uD488
-      <input id="eventName" placeholder="\uC608: \uACC4\uB780 30\uAD6C" required>
-    </label>
-
-    <label>\uD560\uC778 \uAC00\uACA9 (\uC6D0)
-      <input id="eventPrice" type="number" min="0" placeholder="\uC608: 5980" required>
-    </label>
-
-    <label>\uD589\uC0AC \uAE30\uAC04
-      <input id="eventDate" placeholder="\uC608: 11/12~11/18">
-    </label>
-
-    <label>\uCFE0\uD3F0 \uBC0F \uBA54\uBAA8
-      <textarea id="eventMemo" rows="2" placeholder="\uCFE0\uD3F0 \uC0AC\uC6A9 \uC870\uAC74\uC774\uB098 \uD560\uC778 \uC815\uBCF4"></textarea>
-    </label>
-
-    <button class="primary" type="submit">+ \uD589\uC0AC \uAE30\uB85D \uC800\uC7A5</button>
-  </form>
-
-  <div id="eventList"></div>
-</section>
-      </main>
-    `;
-    document.querySelector("#shoppingBack").onclick = renderHome;
-    document.querySelector("#eventList").innerHTML = items.events.map((item, index) => `
-    <div class="event-record">
-      <strong>${escapeText(item.shop)} \xB7 ${escapeText(item.name)}</strong>
-      <p>\uD560\uC778 \uAC00\uACA9: ${Number(item.price).toLocaleString("ko-KR")}\uC6D0</p>
-      ${item.date ? `<p>\uD589\uC0AC \uAE30\uAC04: ${escapeText(item.date)}</p>` : ""}
-      ${item.memo ? `<p>\uBA54\uBAA8: ${escapeText(item.memo)}</p>` : ""}
-     <button class="ghost" data-delete-event="${index}">\uC0AD\uC81C</button>
-    </div>
-  `).join("") || "<p>\uC544\uC9C1 \uB4F1\uB85D\uB41C \uD589\uC0AC\uAC00 \uC5C6\uC5B4.</p>";
-    const shoppingSection = document.querySelector("#shoppingSection");
-    const fridgeSection = document.querySelector("#fridgeSection");
-    const eventSection = document.querySelector("#eventSection");
-    function showTab(section) {
-      shoppingSection.style.display = section === "shopping" ? "" : "none";
-      fridgeSection.style.display = section === "fridge" ? "" : "none";
-      eventSection.style.display = section === "event" ? "" : "none";
-      ["shopping", "fridge", "event"].forEach((name) => {
-        const button = document.querySelector(`#${name}Tab`);
-        if (button) button.classList.toggle("on", name === section);
-      });
+        ${activeTab === "shopping" ? shoppingHtml() : storageHtml(activeTab)}
+      </main>`;
+    bindKitchen();
+  }
+  function bindKitchen() {
+    const main = app.querySelector('[data-page="kitchen"]');
+    if (!main) return;
+    main.addEventListener("submit", async (event) => {
+      if (event.target.closest("#fridgeForm")) {
+        event.preventDefault();
+        const name = main.querySelector("#fridgeName").value.trim();
+        if (!name) return;
+        listOf(activeTab).push({ name, done: false });
+        if (await saveItems()) render();
+        return;
+      }
+      if (event.target.closest("#shoppingForm")) {
+        event.preventDefault();
+        const name = main.querySelector("#shoppingName").value.trim();
+        if (!name) return;
+        items.shopping.push({ name, done: false });
+        if (await saveItems()) render();
+      }
+    });
+    main.addEventListener("change", async (event) => {
+      const fridgeCheck = event.target.closest("[data-check-fridge]");
+      if (fridgeCheck) {
+        const index = Number(fridgeCheck.dataset.checkFridge);
+        const list = listOf(activeTab);
+        if (!list[index]) return;
+        list[index].done = fridgeCheck.checked;
+        if (await saveItems()) render();
+        return;
+      }
+      const shoppingCheck = event.target.closest("[data-check-shopping]");
+      if (shoppingCheck) {
+        const index = Number(shoppingCheck.dataset.checkShopping);
+        if (!items.shopping[index]) return;
+        items.shopping[index].done = shoppingCheck.checked;
+        if (await saveItems()) render();
+      }
+    });
+    main.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move-fridge]");
+      if (move) {
+        const index = Number(move.dataset.moveFridge);
+        const from = listOf(activeTab);
+        const item = from[index];
+        if (!item) return;
+        from.splice(index, 1);
+        const to = activeTab === "fridge" ? items.freezer : items.fridge;
+        to.push({ name: item.name, done: false });
+        if (await saveItems()) render();
+        return;
+      }
+      const del = event.target.closest("[data-delete-fridge]");
+      if (del) {
+        listOf(activeTab).splice(Number(del.dataset.deleteFridge), 1);
+        if (await saveItems()) render();
+        return;
+      }
+      const adopt = event.target.closest("[data-adopt-shopping]");
+      if (adopt) {
+        const index = Number(adopt.dataset.adoptShopping);
+        const item = items.shopping[index];
+        if (!item) return;
+        items.fridge.push({ name: item.name, done: false });
+        items.shopping.splice(index, 1);
+        if (await saveItems()) render();
+        return;
+      }
+      const delShopping = event.target.closest("[data-delete-shopping]");
+      if (delShopping) {
+        items.shopping.splice(Number(delShopping.dataset.deleteShopping), 1);
+        if (await saveItems()) render();
+      }
+    });
+  }
+  render();
+}
+async function openMartEvents() {
+  tabSubs.savings = "events";
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    alert("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD574\uC694.");
+    return;
+  }
+  const key = "shopping-fridge";
+  const { data, error } = await supabase.from("family_data").select("value").eq("family_id", currentFamilyId).eq("key", key).maybeSingle();
+  if (error) {
+    alert("\uB9C8\uD2B8 \uD589\uC0AC\uB97C \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
+    return;
+  }
+  let store2 = data?.value && typeof data.value === "object" ? data.value : {};
+  store2.shopping = Array.isArray(store2.shopping) ? store2.shopping : [];
+  store2.fridge = Array.isArray(store2.fridge) ? store2.fridge : [];
+  store2.freezer = Array.isArray(store2.freezer) ? store2.freezer : [];
+  store2.events = Array.isArray(store2.events) ? store2.events : [];
+  async function persist() {
+    const { error: error2 } = await supabase.from("family_data").upsert({
+      user_id: user.id,
+      family_id: currentFamilyId,
+      key,
+      value: store2,
+      updated_at: (/* @__PURE__ */ new Date()).toISOString()
+    }, { onConflict: "family_id,key" });
+    if (error2) {
+      alert("\uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error2.message);
+      return false;
     }
-    document.querySelector("#shoppingTab").onclick = () => {
-      activeTab = "shopping";
-      showTab("shopping");
-    };
-    document.querySelector("#fridgeTab").onclick = () => {
-      activeTab = "fridge";
-      showTab("fridge");
-    };
-    document.querySelector("#eventTab").onclick = () => {
-      activeTab = "event";
-      showTab("event");
-    };
+    return true;
+  }
+  function render() {
+    app.innerHTML = `
+      <main class="shell" data-page="events">
+        ${appHeader("savings")}
+        ${subNav("savings", "events")}
+        <button class="back-button" id="eventBack">\u2190 \uD648\uC73C\uB85C</button>
+
+        <header class="page-header">
+          <div class="eyebrow">MART EVENTS</div>
+          <h1>\u{1F3EA} \uB9C8\uD2B8\uD589\uC0AC</h1>
+          <p>\uC774\uBC88 \uC8FC \uB9C8\uD2B8 \uD560\uC778 \uC0C1\uD488\uACFC \uCFE0\uD3F0\uC744 \uC801\uC5B4 \uB450\uACE0, \uC7A5\uBCF4\uAE30 \uBAA9\uB85D\uC73C\uB85C \uBC14\uB85C \uB118\uACA8\uC694.</p>
+        </header>
+
+        <section class="card">
+          <div class="memo-head">
+            <div class="memo-title">
+              <div class="eyebrow">THIS WEEK</div>
+              <h2>\u{1F3F7}\uFE0F \uD589\uC0AC \uAE30\uB85D</h2>
+            </div>
+            <span class="memo-count">${store2.events.length}\uAC74</span>
+          </div>
+
+          <form id="eventForm">
+            <label>\uB9C8\uD2B8 \uC774\uB984
+              <input id="eventShop" placeholder="\uC608: \uC138\uC77C\uB9C8\uD2B8, \uD648\uD50C\uB7EC\uC2A4" required>
+            </label>
+
+            <label>\uD589\uC0AC \uC0C1\uD488
+              <input id="eventName" placeholder="\uC608: \uACC4\uB780 30\uAD6C" required>
+            </label>
+
+            <label>\uD560\uC778 \uAC00\uACA9 (\uC6D0)
+              <input id="eventPrice" type="number" min="0" placeholder="\uC608: 5980" required>
+            </label>
+
+            <label>\uD589\uC0AC \uAE30\uAC04
+              <input id="eventDate" placeholder="\uC608: 12/1~12/7">
+            </label>
+
+            <label>\uCFE0\uD3F0 \uBC0F \uBA54\uBAA8
+              <textarea id="eventMemo" rows="2" placeholder="\uCFE0\uD3F0 \uC0AC\uC6A9 \uC870\uAC74\uC774\uB098 \uD560\uC778 \uC815\uBCF4"></textarea>
+            </label>
+
+            <button class="primary" type="submit">+ \uD589\uC0AC \uAE30\uB85D \uC800\uC7A5</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>\u{1F6CD}\uFE0F \uC800\uC7A5\uD55C \uD589\uC0AC</h2>
+          <div id="eventList">
+            ${store2.events.map((item, index) => `
+              <div class="event-record">
+                <strong>${esc(item.shop)} \xB7 ${esc(item.name)}</strong>
+                <p>\uD560\uC778 \uAC00\uACA9: ${Number(item.price || 0).toLocaleString("ko-KR")}\uC6D0</p>
+                ${item.date ? `<p>\uD589\uC0AC \uAE30\uAC04: ${esc(item.date)}</p>` : ""}
+                ${item.memo ? `<p>\uBA54\uBAA8: ${esc(item.memo)}</p>` : ""}
+                <div class="row-actions">
+                  <button type="button" class="ghost" data-add-shopping="${index}">\u{1F6D2} \uC7A5\uBCF4\uAE30\uC5D0 \uB2F4\uAE30</button>
+                  <button type="button" class="ghost" data-delete-event="${index}">\uC0AD\uC81C</button>
+                </div>
+              </div>
+            `).join("") || "<p>\uC544\uC9C1 \uB4F1\uB85D\uB41C \uD589\uC0AC\uAC00 \uC5C6\uC5B4\uC694.</p>"}
+          </div>
+        </section>
+      </main>`;
+    const main = app.querySelector('[data-page="events"]');
+    document.querySelector("#eventBack").onclick = renderHome;
     document.querySelector("#eventForm").onsubmit = async (event) => {
       event.preventDefault();
       const shop = document.querySelector("#eventShop").value.trim();
       const name = document.querySelector("#eventName").value.trim();
-      const price = Number(document.querySelector("#eventPrice").value);
+      const priceInput = document.querySelector("#eventPrice");
+      const price = Number(priceInput.value);
       const date = document.querySelector("#eventDate").value.trim();
       const memo = document.querySelector("#eventMemo").value.trim();
-      if (!shop || !name || document.querySelector("#eventPrice").value === "") {
-        return alert("\uB9C8\uD2B8 \uC774\uB984, \uC0C1\uD488\uBA85, \uAC00\uACA9\uC744 \uC785\uB825\uD574 \uC918.");
+      if (!shop || !name || priceInput.value === "") {
+        alert("\uB9C8\uD2B8 \uC774\uB984, \uC0C1\uD488\uBA85, \uAC00\uACA9\uC744 \uC785\uB825\uD574 \uC918.");
+        return;
       }
-      items.events.unshift({ shop, name, price, date, memo });
-      if (await saveItems()) {
-        alert("\uB9C8\uD2B8 \uD589\uC0AC \uAE30\uB85D\uC744 \uC800\uC7A5\uD588\uC5B4! \u2764\uFE0F");
-        activeTab = "event";
-        render();
-      }
+      store2.events.unshift({ shop, name, price, date, memo });
+      if (await persist()) render();
     };
-    document.querySelectorAll("[data-delete-event]").forEach((button) => {
-      button.onclick = async () => {
-        items.events.splice(Number(button.dataset.deleteEvent), 1);
-        if (await saveItems()) {
-          render();
+    main.addEventListener("click", async (event) => {
+      const add = event.target.closest("[data-add-shopping]");
+      if (add) {
+        const item = store2.events[Number(add.dataset.addShopping)];
+        if (!item) return;
+        store2.shopping.push({ name: `${item.shop} ${item.name}`.trim(), done: false });
+        if (await persist()) {
+          add.textContent = "\uB2F4\uC558\uC5B4\uC694 \u2713";
+          add.disabled = true;
         }
-      };
-    });
-    document.querySelector("#fridgeTab").onclick = () => showTab("fridge");
-    document.querySelector("#eventTab").onclick = () => showTab("event");
-    showTab(activeTab);
-    document.querySelector("#shoppingForm").onsubmit = async (event) => {
-      event.preventDefault();
-      const name = document.querySelector("#shoppingName").value.trim();
-      if (!name) return;
-      items.shopping.push({ name, done: false });
-      if (await saveItems()) render();
-    };
-    document.querySelector("#fridgeForm").onsubmit = async (event) => {
-      event.preventDefault();
-      const name = document.querySelector("#fridgeName").value.trim();
-      if (!name) return;
-      items.fridge.push({ name });
-      if (await saveItems()) render();
-    };
-    document.querySelectorAll("[data-check-shopping]").forEach((button) => {
-      button.onchange = async () => {
-        const index = Number(button.dataset.checkShopping);
-        items.shopping[index].done = button.checked;
-        if (await saveItems()) render();
-      };
-    });
-    document.querySelectorAll("[data-delete-shopping]").forEach((button) => {
-      button.onclick = async () => {
-        items.shopping.splice(Number(button.dataset.deleteShopping), 1);
-        if (await saveItems()) render();
-      };
-    });
-    document.querySelectorAll("[data-delete-fridge]").forEach((button) => {
-      button.onclick = async () => {
-        items.fridge.splice(Number(button.dataset.deleteFridge), 1);
-        if (await saveItems()) render();
-      };
+        return;
+      }
+      const del = event.target.closest("[data-delete-event]");
+      if (del) {
+        const index = Number(del.dataset.deleteEvent);
+        if (!store2.events[index]) return;
+        if (!confirm(`"${store2.events[index].name}" \uD589\uC0AC\uB97C \uC9C0\uC6B8\uAE4C\uC694?`)) return;
+        store2.events.splice(index, 1);
+        if (await persist()) render();
+      }
     });
   }
   render();
@@ -1712,7 +1988,7 @@ async function openHouseholdManagement() {
 
         <header class="page-header">
           <div class="eyebrow">OUR FAMILY HOME</div>
-          <h1>\u{1F3E1} \uC6B0\uB9AC\uC9D1 \uC9D1\uC548 \uAD00\uB9AC</h1>
+          <h1>\u{1F9F9} \uC6B0\uB9AC\uC9D1 \uC9D1\uC548\uC77C</h1>
           <p>\uC624\uB298 \uD560 \uC77C\uC744 \uD558\uB098\uC529 \uC815\uB9AC\uD574 \uBD10\uC694.</p>
         </header>
 
@@ -1892,6 +2168,7 @@ function budgetItemRow(item) {
     </div>`;
 }
 async function openBudget(monthParam) {
+  tabSubs.money = "budget";
   if (!currentFamilyId) {
     alert("\uAC00\uC871 \uACF5\uAC04\uC744 \uD655\uC778\uD560 \uC218 \uC5C6\uC5B4\uC694.");
     return;
@@ -1960,8 +2237,9 @@ async function openBudget(monthParam) {
   ].join("-");
   const defaultDate = selectedMonth === now.getMonth() + 1 && year === now.getFullYear() ? todayString : monthStart;
   app.innerHTML = `
-    <main class="shell">
-      ${appHeader("budget")}
+    <main class="shell" data-page="budget">
+      ${appHeader("money")}
+      ${subNav("money", "budget")}
       <button class="back-button" id="budgetBack">\u2190 \uD648\uC73C\uB85C</button>
 
       <header class="page-header">
@@ -2406,6 +2684,7 @@ async function openBudget(monthParam) {
   };
 }
 async function openCardsMembership() {
+  tabSubs.money = "cards";
   const key = "cards-memberships-v1";
   const data = await loadSection(key);
   if (data === void 0) return;
@@ -2607,8 +2886,9 @@ async function openCardsMembership() {
   }
   function render() {
     app.innerHTML = `
-      <main class="shell">
-        ${appHeader("cards")}
+      <main class="shell" data-page="cards">
+        ${appHeader("money")}
+        ${subNav("money", "cards")}
 
         <div class="page-section">
         <div class="section-heading">
@@ -2815,6 +3095,7 @@ async function openCardsMembership() {
   render();
 }
 async function openHotDeals() {
+  tabSubs.savings = "deals";
   const key = "hot-deals";
   const data = await loadSection(key);
   if (data === void 0) return;
@@ -2846,13 +3127,14 @@ async function openHotDeals() {
     const now = /* @__PURE__ */ new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     app.innerHTML = `
-      <main class="shell">
-        ${appHeader("deals")}
+      <main class="shell" data-page="deals">
+        ${appHeader("savings")}
+        ${subNav("savings", "deals")}
         <button class="back-button" id="hot-deals-back">\u2190 \uD648\uC73C\uB85C</button>
 
         <section class="card">
           <div class="eyebrow">OUR FAMILY HOT DEALS</div>
-          <h2>\u{1F525} \uD56B\uB51C\uC815\uB9AC</h2>
+          <h2>\u{1F525} \uD56B\uB51C\uAE30\uB85D</h2>
           <p>\uC6B0\uB9AC \uAC00\uC871 \uC54C\uB730 \uC1FC\uD551 \uAE30\uB85D</p>
 
           <form id="hot-deal-form">
@@ -3016,6 +3298,7 @@ if (define_import_meta_env_default.DEV) {
     renderLogin,
     openSection,
     openSectionByName: openSection,
+    openTab,
     setSession(user = { id: "preview-user" }, familyId = "preview-family") {
       currentUser = user;
       currentFamilyId = familyId;

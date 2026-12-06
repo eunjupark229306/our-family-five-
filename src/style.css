@@ -295,6 +295,13 @@ button:active {
   line-height: 1.15;
 }
 
+.qtab .qtab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .qtab.on {
   background: linear-gradient(160deg, var(--brown), #a9743f);
   color: #fff6e7;
@@ -303,6 +310,195 @@ button:active {
 
 .qtab:not(.on):hover {
   background: rgba(255, 255, 255, 0.75);
+}
+
+/* ── 4-1) 탭 안의 하위 화면 칩 ────────────────────────────────────────── */
+.subnav {
+  display: flex;
+  gap: 5px;
+  margin: 10px 0 14px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card-2);
+  box-shadow: var(--shadow-s);
+}
+
+.subnav-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 7px 6px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.subnav-btn .subnav-ic {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.subnav-btn.on {
+  background: #fff;
+  color: var(--brown-d);
+  box-shadow: 0 2px 8px rgba(160, 120, 80, 0.16);
+}
+
+.subnav-btn:not(.on):active {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* ── 8-1) 홈: 오늘 요약 · 빠른 이동 ───────────────────────────────────── */
+.home-today .memo-head,
+.home-quick h2 {
+  margin-bottom: 10px;
+}
+
+.home-quick h2 {
+  margin-top: 2px;
+}
+
+.today-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.today-loading {
+  grid-column: 1 / -1;
+  padding: 14px 4px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.today-stat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--card-2);
+  text-align: left;
+}
+
+.today-stat:active {
+  background: var(--brown-l);
+}
+
+.today-ic {
+  flex: 0 0 auto;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.today-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.today-body b {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--brown-d);
+  letter-spacing: -0.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-body small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.quick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 11px 4px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--card-2);
+}
+
+.quick-card:active {
+  background: var(--brown-l);
+}
+
+.quick-ic {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.quick-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-2);
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+
+/* 냉장실 · 냉동실 · 장보기 줄 버튼 */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.row-actions .ghost {
+  padding: 6px 9px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.inline-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inline-form .primary,
+.inline-form .primary-button {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
+  padding: 11px 14px;
+}
+
+#fridgeList .growth-record label {
+  flex: 1;
+  min-width: 0;
 }
 
 /* ── 5) 버튼 · 배지 ───────────────────────────────────────────────────── */
@@ -2565,12 +2761,37 @@ form {
   }
 
   .qtab {
-    min-width: 52px;
-    padding: 5px 7px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 2px;
+    font-size: 9.5px;
+  }
+
+  .qtabs {
+    gap: 3px;
+  }
+
+  .quick-grid {
+    gap: 5px;
+  }
+
+  .quick-name {
+    font-size: 9.5px;
+  }
+
+  .subnav-btn {
+    font-size: 11.5px;
+    gap: 3px;
   }
 }
 
 @media (max-width: 360px) {
+  .qtab {
+    font-size: 9px;
+    padding: 5px 1px;
+    letter-spacing: -0.4px;
+  }
+
   .menu-grid {
     gap: 8px;
   }

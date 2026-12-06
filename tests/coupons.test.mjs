@@ -48,6 +48,13 @@ function assert(condition, label) {
   }
 }
 
+// 날짜가 흘러도 D-day 기대값이 흔들리지 않도록 오늘을 기준으로 날짜를 잡는다.
+const dateIn = days => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
 const COUPONS = [
   {
     id: "cpn-gs25",
@@ -57,7 +64,7 @@ const COUPONS = [
     benefit: "50% 할인",
     benefitCap: "최대 3,000원",
     minSpend: "5,000원",
-    expiresAt: "2026-12-20",
+    expiresAt: dateIn(17),
     startsAt: "",
     uses: "1번",
     condition: "토스 앱에서 GS ALL 멤버십 연동 후 GS25 토스페이 이벤트 매장에서 페이스페이(계좌/토스페이머니) 결제 (만 17세 이상)",
@@ -75,8 +82,8 @@ const COUPONS = [
     benefit: "50% 즉시 할인 (최대 3,000원)",
     benefitCap: "",
     minSpend: "5,000원",
-    startsAt: "2026-12-03",
-    expiresAt: "2026-12-05",
+    startsAt: dateIn(-3),
+    expiresAt: dateIn(2),
     uses: "1인 1회",
     condition: "당근머니/포인트로 5,000원 이상 현장결제 시 50% 즉시 할인",
     memo: "",
@@ -94,7 +101,7 @@ const COUPONS = [
     benefitCap: "",
     minSpend: "10,000원",
     startsAt: "",
-    expiresAt: "2027-01-31",
+    expiresAt: dateIn(56),
     uses: "1번",
     condition: "",
     memo: "",
@@ -112,7 +119,7 @@ const COUPONS = [
     benefitCap: "",
     minSpend: "",
     startsAt: "",
-    expiresAt: "2026-11-30",
+    expiresAt: dateIn(-1),
     uses: "1번",
     condition: "",
     memo: "",
@@ -136,8 +143,9 @@ await tick(30);
 
 assert(window.document.querySelector('[data-page="coupons"]') !== null, "쿠폰 화면이 렌더된다");
 assert(window.document.querySelectorAll(".fam-header").length === 1, "헤더는 정확히 1개");
-assert(window.document.querySelector(".qtab.on").textContent.includes("쿠폰"), "상단 탭에서 쿠폰이 활성");
-assert(window.document.querySelectorAll("[data-nav]").length === 8, "빠른 이동 탭 8개");
+assert(window.document.querySelector(".qtab.on").textContent.includes("알뜰"), "상단 탭에서 알뜰이 활성");
+assert(window.document.querySelectorAll(".qtabs [data-nav]").length === 6, "빠른 이동 탭 6개");
+assert(window.document.querySelector(".subnav .subnav-btn.on").textContent.includes("쿠폰함"), "하위 칩에서 쿠폰함이 활성");
 assert(!text().includes("성장"), "성장 탭이 사라졌다");
 assert(text().includes("아직 담아 둔 쿠폰이 없어요"), "빈 상태 문구");
 assert(text().includes("전체 0개"), "전체 0개 표시");
@@ -163,8 +171,8 @@ set("#couponBrand", "버거킹");
 set("#couponTitle", "와퍼 2,000원 할인");
 set("#couponBenefit", "2,000원 할인");
 set("#couponMinSpend", "8,000원");
-set("#couponStarts", "2026-12-03");
-set("#couponExpires", "2026-12-10");
+set("#couponStarts", dateIn(-3));
+set("#couponExpires", dateIn(7));
 set("#couponUses", "1인 1회");
 set("#couponCondition", "앱 쿠폰함에서 받은 뒤 매장 결제 시 사용");
 
@@ -174,7 +182,7 @@ await tick(40);
 const saved = rows.get("coupons-v1");
 assert(saved && saved.coupons.length === 1, "추가한 쿠폰이 저장된다");
 assert(saved.coupons[0].type === "event", "구분이 event로 저장된다");
-assert(saved.coupons[0].startsAt === "2026-12-03", "시작일이 저장된다");
+assert(saved.coupons[0].startsAt === dateIn(-3), "시작일이 저장된다");
 assert(window.document.querySelector("#couponModal").hidden, "저장 후 시트가 닫힌다");
 assert(text().includes("버거킹"), "추가한 쿠폰이 화면에 보인다");
 assert(text().includes("🎉 행사"), "추가한 행사 쿠폰에 행사 배지가 붙는다");
@@ -248,7 +256,7 @@ assert(rows.get("coupons-v1").coupons.length === 3, "삭제가 저장된다");
 assert(!text().includes("첫 구매"), "삭제한 카드가 사라진다");
 
 // 7) 다른 탭으로 이동해도 성장 화면이 없다
-await click(window.document.querySelector('[data-nav=""]'));
+await click(window.document.querySelector('[data-nav="home"]'));
 await tick(20);
 assert(window.document.querySelector('[data-page="home"]') !== null, "쿠폰 탭에서 홈으로 돌아간다");
 
