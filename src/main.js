@@ -1447,8 +1447,8 @@ async function openCoupons() {
     app.innerHTML = `
       <main class="shell" data-page="coupons">
         ${appHeader("savings")}
-        ${subNav("savings", "coupons")}
         <button class="back-button" id="couponBack">← 홈으로</button>
+        ${subNav("savings", "coupons")}
 
         <header class="page-header">
           <div class="eyebrow">MY COUPONS</div>
@@ -1962,8 +1962,8 @@ async function openMartEvents() {
     app.innerHTML = `
       <main class="shell" data-page="events">
         ${appHeader("savings")}
-        ${subNav("savings", "events")}
         <button class="back-button" id="eventBack">← 홈으로</button>
+        ${subNav("savings", "events")}
 
         <header class="page-header">
           <div class="eyebrow">MART EVENTS</div>
@@ -2467,8 +2467,8 @@ async function openBudget(monthParam) {
   app.innerHTML = `
     <main class="shell" data-page="budget">
       ${appHeader("money")}
-      ${subNav("money", "budget")}
       <button class="back-button" id="budgetBack">← 홈으로</button>
+      ${subNav("money", "budget")}
 
       <header class="page-header">
         <div class="eyebrow">JEONG FAMILY BUDGET</div>
@@ -3498,8 +3498,8 @@ async function openHotDeals() {
     app.innerHTML = `
       <main class="shell" data-page="deals">
         ${appHeader("savings")}
-        ${subNav("savings", "deals")}
         <button class="back-button" id="hot-deals-back">← 홈으로</button>
+        ${subNav("savings", "deals")}
 
         <section class="card">
           <div class="eyebrow">OUR FAMILY HOT DEALS</div>
