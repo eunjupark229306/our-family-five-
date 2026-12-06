@@ -549,6 +549,81 @@ async function openChildrenSettings() {
 }
 
 
+const FAMILY_MEAL_ID = "family";
+
+function familyMealKey(month) {
+  return `meal-calendar-${FAMILY_MEAL_ID}-${month}`;
+}
+
+function dateKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function mergeMealRecords(target, source) {
+  if (!source || typeof source !== "object") return target;
+
+  Object.keys(source).forEach(date => {
+    const entry = source[date];
+    if (!entry || typeof entry !== "object") return;
+    if (!entry.breakfast && !entry.lunch && !entry.dinner) return;
+
+    const current = target[date];
+    if (current && (current.breakfast || current.lunch || current.dinner)) return;
+
+    target[date] = {
+      breakfast: entry.breakfast || "",
+      lunch: entry.lunch || "",
+      dinner: entry.dinner || ""
+    };
+  });
+
+  return target;
+}
+
+// 우리집 식단은 유치원·어린이집과 상관없는 공통 달력 하나(meal-calendar-family-{월})에 모은다.
+// 공통 달력이 비어 있으면 예전 기관별 달력(meal-calendar-{기관}-{월})을 합쳐서 보여주고,
+// 저장은 공통 달력에만 한다. 예전 기관별 키는 지우지 않고 그대로 둔다.
+async function loadFamilyMealRecords(month, settings) {
+  const saved = await loadSection(familyMealKey(month));
+  if (saved === undefined) return null;
+
+  const records = {};
+  if (saved !== null) {
+    // 공통 달력이 이미 있으면 그 달력만 쓴다(빈 달력이어도 예전 기관별 값을 다시 끌어오지 않는다).
+    mergeMealRecords(records, saved?.records);
+    return { records, legacy: false };
+  }
+
+  const institutions = settings?.institutions || [];
+  for (const institution of institutions) {
+    const legacy = await loadSection(`meal-calendar-${institution.id}-${month}`);
+    if (legacy === undefined) return null;
+    mergeMealRecords(records, legacy?.records);
+  }
+
+  return { records, legacy: Object.keys(records).length > 0 };
+}
+
+function mealTodayHtml(entry) {
+  const lines = [
+    ["🌅 아침", entry?.breakfast],
+    ["☀️ 점심", entry?.lunch],
+    ["🌙 저녁", entry?.dinner]
+  ].filter(([, value]) => value);
+
+  if (!lines.length) {
+    return `<p class="meal-today-empty">오늘 식단은 아직 비어 있어요. 아래 달력에서 적어줘 📝</p>`;
+  }
+
+  return `<div class="meal-today-lines">
+    ${lines.map(([label, value]) => `
+      <div class="meal-today-line">
+        <span class="meal-today-label">${label}</span>
+        <span class="meal-today-text">${esc(value)}</span>
+      </div>`).join("")}
+  </div>`;
+}
+
 async function openMealPlan() {
   const settings = await loadFamilySettings();
   if (!settings) return;
@@ -559,6 +634,10 @@ async function openMealPlan() {
   }
 
   const month = monthKey();
+  const today = dateKey();
+
+  const familyPlan = await loadFamilyMealRecords(month, settings);
+  if (!familyPlan) return;
 
   const mealData = await Promise.all(
     settings.institutions.map(async institution => {
@@ -578,15 +657,28 @@ async function openMealPlan() {
 
       <section class="card">
         <div class="eyebrow">OUR FAMILY MEAL PLAN</div>
-        <h2>우리집 급식표</h2>
-        <p>${month} · 모든 기관의 급식표를 한눈에 확인해봐 ❤️</p>
+        <h2>🍚 우리집 식단</h2>
+        <p>${month} · 우리 가족이 먹는 아침·점심·저녁이에요. 유치원·어린이집과 상관없이 하나로 모여요.</p>
+
+        ${mealTodayHtml(familyPlan.records[today])}
+        ${familyPlan.legacy
+          ? `<p class="meal-legacy-note">예전에 기관별로 나뉘어 저장돼 있던 식단을 합쳐서 보여주고 있어요. 저장하면 우리집 식단으로 모여요.</p>`
+          : ""}
+
+        <button type="button" class="primary-button" id="open-family-calendar">
+          📅 날짜별 식단 달력 열기
+        </button>
+      </section>
+
+      <section class="card">
+        <div class="eyebrow">SCHOOL MEAL</div>
+        <h2>🏫 기관 급식표</h2>
+        <p>유치원·어린이집 급식표 사진과 메모예요. 우리집 식단은 위쪽에 따로 있어요.</p>
 
         ${mealData.map(({ institution, saved }) => `
-          <div class="meal-institution-card"
-  data-institution-id="${esc(institution.id)}">
-
-            <h3>${esc(institution.name)}</h3>
-            <p style="color:#8b7a6b; font-size:13px;">${esc(institution.type)}</p>
+          <div class="meal-institution-card" data-institution-id="${esc(institution.id)}">
+            <h3>${esc(institution.name)} 급식표</h3>
+            <p>${esc(institution.type)} · ${month}</p>
 
             <div class="meal-image-area">
               ${saved?.photo
@@ -597,21 +689,17 @@ async function openMealPlan() {
               }
             </div>
 
-           <label class="meal-upload-label">📷 급식표 사진
-  <input type="file" class="meal-photo-input" data-meal-photo accept="image/*">
-</label>
+            <label class="meal-upload-label">📷 급식표 사진
+              <input type="file" class="meal-photo-input" data-meal-photo accept="image/*">
+            </label>
 
-<label class="meal-note-label">📝 메모
-  <textarea data-meal-note rows="2"
+            <label class="meal-note-label">📝 메모
+              <textarea data-meal-note rows="2"
                 placeholder="알레르기, 특별식 등 메모">${esc(saved?.note || "")}</textarea>
             </label>
 
             <button type="button" data-save-meal class="primary">
               ${saved?.photo ? "급식표 사진 교체하기" : "급식표 사진 저장하기"}
-            </button>
-
-            <button type="button" data-open-calendar class="soft-button">
-              📅 날짜별 식단 달력
             </button>
           </div>
         `).join("")}
@@ -624,14 +712,11 @@ async function openMealPlan() {
 
   document.querySelector("#back").addEventListener("click", renderHome);
   document.querySelector("#manage-children").addEventListener("click", openChildrenSettings);
+  document.querySelector("#open-family-calendar").addEventListener("click", openFamilyMealCalendar);
 
   document.querySelectorAll(".meal-institution-card").forEach(card => {
     const institutionId = card.dataset.institutionId;
     const item = mealData.find(data => data.institution.id === institutionId);
-
-    card.querySelector("[data-open-calendar]").addEventListener("click", () => {
-      openMealCalendar(institutionId);
-    });
 
     card.querySelector("[data-save-meal]").addEventListener("click", async () => {
       const file = card.querySelector("[data-meal-photo]").files[0];
@@ -687,19 +772,21 @@ async function openMealPlan() {
   });
 }
 
+async function openFamilyMealCalendar() {
+  const settings = await loadFamilySettings();
+  if (!settings) return;
 
-
-async function openMealCalendar(institutionId) {
   const today = new Date();
   let viewDate = new Date(today.getFullYear(), today.getMonth(), 1);
-  let selectedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  let selectedDate = dateKey(today);
   let records = {};
+  let legacy = false;
 
   async function loadMonth() {
-    const key = `meal-calendar-${institutionId}-${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, "0")}`;
-    const data = await loadSection(key);
-    if (data === undefined) return false;
-    records = data?.records || {};
+    const loaded = await loadFamilyMealRecords(monthKey(viewDate), settings);
+    if (!loaded) return false;
+    records = loaded.records;
+    legacy = loaded.legacy;
     return true;
   }
 
@@ -715,27 +802,33 @@ async function openMealCalendar(institutionId) {
     }
 
     for (let day = 1; day <= lastDate; day++) {
-      const dateKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      const hasMeal = records[dateKey] &&
-        (records[dateKey].breakfast || records[dateKey].lunch || records[dateKey].dinner);
-      const selected = dateKey === selectedDate;
+      const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const hasMeal = records[key] &&
+        (records[key].breakfast || records[key].lunch || records[key].dinner);
+      const selected = key === selectedDate;
 
       days += `
-        <button type="button" class="meal-day${selected ? " on" : ""}" data-meal-day="${dateKey}">
+        <button type="button" class="meal-day${selected ? " on" : ""}" data-meal-day="${key}">
           <strong>${day}</strong>
           <span class="meal-day-mark">${hasMeal ? "●" : ""}</span>
         </button>`;
     }
 
     const meal = records[selectedDate] || {};
+    const monthText = `${year}-${String(month + 1).padStart(2, "0")}`;
 
     app.innerHTML = `
       <main class="shell">
         ${appHeader("meal")}
-        <button class="back-button" id="calendar-back">← 급식표로</button>
+        <button class="back-button" id="calendar-back">← 식단으로</button>
         <section class="card">
-          <div class="eyebrow">OUR MEAL CALENDAR</div>
-          <h2>날짜별 식단 달력</h2>
+          <div class="eyebrow">OUR FAMILY MEAL CALENDAR</div>
+          <h2>🍚 우리집 식단 달력</h2>
+          <p>우리 가족 아침·점심·저녁이에요. 유치원·어린이집 급식표와는 따로 저장돼요.</p>
+
+          ${legacy
+            ? `<p class="meal-legacy-note">예전에 기관별로 나뉘어 저장돼 있던 식단을 합쳐서 보여주고 있어요. 저장하면 이 달 전체가 우리집 식단으로 옮겨져요.</p>`
+            : ""}
 
           <div class="meal-calendar-head">
             <button type="button" id="prev-month" class="soft-button">← 이전 달</button>
@@ -752,7 +845,7 @@ async function openMealCalendar(institutionId) {
           </div>
 
           <div class="meal-detail">
-            <h3>${selectedDate} 식단 입력</h3>
+            <h3>${selectedDate} 우리집 식단</h3>
 
             <label>🌅 아침
               <textarea id="meal-breakfast" rows="2" placeholder="아침 메뉴를 입력해줘">${esc(meal.breakfast || "")}</textarea>
@@ -771,7 +864,7 @@ async function openMealCalendar(institutionId) {
         </section>
       </main>`;
 
-    document.querySelector("#calendar-back").onclick = () => openMealPlan(institutionId);
+    document.querySelector("#calendar-back").onclick = () => openMealPlan();
 
     document.querySelector("#prev-month").onclick = async () => {
       viewDate = new Date(year, month - 1, 1);
@@ -803,11 +896,11 @@ async function openMealCalendar(institutionId) {
         records[selectedDate] = { breakfast, lunch, dinner };
       }
 
-      const key = `meal-calendar-${institutionId}-${year}-${String(month + 1).padStart(2, "0")}`;
-      const ok = await saveSection(key, { records });
+      const ok = await saveSection(familyMealKey(monthText), { records, month: monthText, scope: "family" });
 
       if (ok) {
-        showMessage("날짜별 식단을 저장했어! ❤️");
+        legacy = false;
+        showMessage("우리집 식단을 저장했어! ❤️");
         render();
       }
     };

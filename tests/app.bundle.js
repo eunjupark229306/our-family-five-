@@ -677,6 +677,62 @@ async function openChildrenSettings() {
     if (ok) showMessage("\uC544\uC774\uB4E4 \uD504\uB85C\uD544\uC744 \uC800\uC7A5\uD588\uC5B4!");
   });
 }
+var FAMILY_MEAL_ID = "family";
+function familyMealKey(month) {
+  return `meal-calendar-${FAMILY_MEAL_ID}-${month}`;
+}
+function dateKey(date = /* @__PURE__ */ new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function mergeMealRecords(target, source) {
+  if (!source || typeof source !== "object") return target;
+  Object.keys(source).forEach((date) => {
+    const entry = source[date];
+    if (!entry || typeof entry !== "object") return;
+    if (!entry.breakfast && !entry.lunch && !entry.dinner) return;
+    const current = target[date];
+    if (current && (current.breakfast || current.lunch || current.dinner)) return;
+    target[date] = {
+      breakfast: entry.breakfast || "",
+      lunch: entry.lunch || "",
+      dinner: entry.dinner || ""
+    };
+  });
+  return target;
+}
+async function loadFamilyMealRecords(month, settings) {
+  const saved = await loadSection(familyMealKey(month));
+  if (saved === void 0) return null;
+  const records = {};
+  if (saved !== null) {
+    mergeMealRecords(records, saved?.records);
+    return { records, legacy: false };
+  }
+  const institutions = settings?.institutions || [];
+  for (const institution of institutions) {
+    const legacy = await loadSection(`meal-calendar-${institution.id}-${month}`);
+    if (legacy === void 0) return null;
+    mergeMealRecords(records, legacy?.records);
+  }
+  return { records, legacy: Object.keys(records).length > 0 };
+}
+function mealTodayHtml(entry) {
+  const lines = [
+    ["\u{1F305} \uC544\uCE68", entry?.breakfast],
+    ["\u2600\uFE0F \uC810\uC2EC", entry?.lunch],
+    ["\u{1F319} \uC800\uB141", entry?.dinner]
+  ].filter(([, value]) => value);
+  if (!lines.length) {
+    return `<p class="meal-today-empty">\uC624\uB298 \uC2DD\uB2E8\uC740 \uC544\uC9C1 \uBE44\uC5B4 \uC788\uC5B4\uC694. \uC544\uB798 \uB2EC\uB825\uC5D0\uC11C \uC801\uC5B4\uC918 \u{1F4DD}</p>`;
+  }
+  return `<div class="meal-today-lines">
+    ${lines.map(([label, value]) => `
+      <div class="meal-today-line">
+        <span class="meal-today-label">${label}</span>
+        <span class="meal-today-text">${esc(value)}</span>
+      </div>`).join("")}
+  </div>`;
+}
 async function openMealPlan() {
   const settings = await loadFamilySettings();
   if (!settings) return;
@@ -685,6 +741,9 @@ async function openMealPlan() {
     return openChildrenSettings();
   }
   const month = monthKey();
+  const today = dateKey();
+  const familyPlan = await loadFamilyMealRecords(month, settings);
+  if (!familyPlan) return;
   const mealData = await Promise.all(
     settings.institutions.map(async (institution) => {
       const storageKey = `meal-${institution.id}-${month}`;
@@ -700,15 +759,26 @@ async function openMealPlan() {
 
       <section class="card">
         <div class="eyebrow">OUR FAMILY MEAL PLAN</div>
-        <h2>\uC6B0\uB9AC\uC9D1 \uAE09\uC2DD\uD45C</h2>
-        <p>${month} \xB7 \uBAA8\uB4E0 \uAE30\uAD00\uC758 \uAE09\uC2DD\uD45C\uB97C \uD55C\uB208\uC5D0 \uD655\uC778\uD574\uBD10 \u2764\uFE0F</p>
+        <h2>\u{1F35A} \uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8</h2>
+        <p>${month} \xB7 \uC6B0\uB9AC \uAC00\uC871\uC774 \uBA39\uB294 \uC544\uCE68\xB7\uC810\uC2EC\xB7\uC800\uB141\uC774\uC5D0\uC694. \uC720\uCE58\uC6D0\xB7\uC5B4\uB9B0\uC774\uC9D1\uACFC \uC0C1\uAD00\uC5C6\uC774 \uD558\uB098\uB85C \uBAA8\uC5EC\uC694.</p>
+
+        ${mealTodayHtml(familyPlan.records[today])}
+        ${familyPlan.legacy ? `<p class="meal-legacy-note">\uC608\uC804\uC5D0 \uAE30\uAD00\uBCC4\uB85C \uB098\uB258\uC5B4 \uC800\uC7A5\uB3FC \uC788\uB358 \uC2DD\uB2E8\uC744 \uD569\uCCD0\uC11C \uBCF4\uC5EC\uC8FC\uACE0 \uC788\uC5B4\uC694. \uC800\uC7A5\uD558\uBA74 \uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8\uC73C\uB85C \uBAA8\uC5EC\uC694.</p>` : ""}
+
+        <button type="button" class="primary-button" id="open-family-calendar">
+          \u{1F4C5} \uB0A0\uC9DC\uBCC4 \uC2DD\uB2E8 \uB2EC\uB825 \uC5F4\uAE30
+        </button>
+      </section>
+
+      <section class="card">
+        <div class="eyebrow">SCHOOL MEAL</div>
+        <h2>\u{1F3EB} \uAE30\uAD00 \uAE09\uC2DD\uD45C</h2>
+        <p>\uC720\uCE58\uC6D0\xB7\uC5B4\uB9B0\uC774\uC9D1 \uAE09\uC2DD\uD45C \uC0AC\uC9C4\uACFC \uBA54\uBAA8\uC608\uC694. \uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8\uC740 \uC704\uCABD\uC5D0 \uB530\uB85C \uC788\uC5B4\uC694.</p>
 
         ${mealData.map(({ institution, saved }) => `
-          <div class="meal-institution-card"
-  data-institution-id="${esc(institution.id)}">
-
-            <h3>${esc(institution.name)}</h3>
-            <p style="color:#8b7a6b; font-size:13px;">${esc(institution.type)}</p>
+          <div class="meal-institution-card" data-institution-id="${esc(institution.id)}">
+            <h3>${esc(institution.name)} \uAE09\uC2DD\uD45C</h3>
+            <p>${esc(institution.type)} \xB7 ${month}</p>
 
             <div class="meal-image-area">
               ${saved?.photo ? `<img class="meal-preview" data-enlarge-meal
@@ -716,21 +786,17 @@ async function openMealPlan() {
                     style="cursor:zoom-in;">` : `<div class="empty-preview">\uC774\uBC88 \uB2EC \uAE09\uC2DD\uD45C \uC0AC\uC9C4\uC744 \uC62C\uB824\uC918 \u{1F4F7}</div>`}
             </div>
 
-           <label class="meal-upload-label">\u{1F4F7} \uAE09\uC2DD\uD45C \uC0AC\uC9C4
-  <input type="file" class="meal-photo-input" data-meal-photo accept="image/*">
-</label>
+            <label class="meal-upload-label">\u{1F4F7} \uAE09\uC2DD\uD45C \uC0AC\uC9C4
+              <input type="file" class="meal-photo-input" data-meal-photo accept="image/*">
+            </label>
 
-<label class="meal-note-label">\u{1F4DD} \uBA54\uBAA8
-  <textarea data-meal-note rows="2"
+            <label class="meal-note-label">\u{1F4DD} \uBA54\uBAA8
+              <textarea data-meal-note rows="2"
                 placeholder="\uC54C\uB808\uB974\uAE30, \uD2B9\uBCC4\uC2DD \uB4F1 \uBA54\uBAA8">${esc(saved?.note || "")}</textarea>
             </label>
 
             <button type="button" data-save-meal class="primary">
               ${saved?.photo ? "\uAE09\uC2DD\uD45C \uC0AC\uC9C4 \uAD50\uCCB4\uD558\uAE30" : "\uAE09\uC2DD\uD45C \uC0AC\uC9C4 \uC800\uC7A5\uD558\uAE30"}
-            </button>
-
-            <button type="button" data-open-calendar class="soft-button">
-              \u{1F4C5} \uB0A0\uC9DC\uBCC4 \uC2DD\uB2E8 \uB2EC\uB825
             </button>
           </div>
         `).join("")}
@@ -742,12 +808,10 @@ async function openMealPlan() {
     </main>`;
   document.querySelector("#back").addEventListener("click", renderHome);
   document.querySelector("#manage-children").addEventListener("click", openChildrenSettings);
+  document.querySelector("#open-family-calendar").addEventListener("click", openFamilyMealCalendar);
   document.querySelectorAll(".meal-institution-card").forEach((card) => {
     const institutionId = card.dataset.institutionId;
     const item = mealData.find((data) => data.institution.id === institutionId);
-    card.querySelector("[data-open-calendar]").addEventListener("click", () => {
-      openMealCalendar(institutionId);
-    });
     card.querySelector("[data-save-meal]").addEventListener("click", async () => {
       const file = card.querySelector("[data-meal-photo]").files[0];
       let photo = item.saved?.photo || null;
@@ -793,16 +857,19 @@ async function openMealPlan() {
     });
   });
 }
-async function openMealCalendar(institutionId) {
+async function openFamilyMealCalendar() {
+  const settings = await loadFamilySettings();
+  if (!settings) return;
   const today = /* @__PURE__ */ new Date();
   let viewDate = new Date(today.getFullYear(), today.getMonth(), 1);
-  let selectedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  let selectedDate = dateKey(today);
   let records = {};
+  let legacy = false;
   async function loadMonth() {
-    const key = `meal-calendar-${institutionId}-${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, "0")}`;
-    const data = await loadSection(key);
-    if (data === void 0) return false;
-    records = data?.records || {};
+    const loaded = await loadFamilyMealRecords(monthKey(viewDate), settings);
+    if (!loaded) return false;
+    records = loaded.records;
+    legacy = loaded.legacy;
     return true;
   }
   function render() {
@@ -815,23 +882,27 @@ async function openMealCalendar(institutionId) {
       days += `<div></div>`;
     }
     for (let day = 1; day <= lastDate; day++) {
-      const dateKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      const hasMeal = records[dateKey] && (records[dateKey].breakfast || records[dateKey].lunch || records[dateKey].dinner);
-      const selected = dateKey === selectedDate;
+      const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const hasMeal = records[key] && (records[key].breakfast || records[key].lunch || records[key].dinner);
+      const selected = key === selectedDate;
       days += `
-        <button type="button" class="meal-day${selected ? " on" : ""}" data-meal-day="${dateKey}">
+        <button type="button" class="meal-day${selected ? " on" : ""}" data-meal-day="${key}">
           <strong>${day}</strong>
           <span class="meal-day-mark">${hasMeal ? "\u25CF" : ""}</span>
         </button>`;
     }
     const meal = records[selectedDate] || {};
+    const monthText = `${year}-${String(month + 1).padStart(2, "0")}`;
     app.innerHTML = `
       <main class="shell">
         ${appHeader("meal")}
-        <button class="back-button" id="calendar-back">\u2190 \uAE09\uC2DD\uD45C\uB85C</button>
+        <button class="back-button" id="calendar-back">\u2190 \uC2DD\uB2E8\uC73C\uB85C</button>
         <section class="card">
-          <div class="eyebrow">OUR MEAL CALENDAR</div>
-          <h2>\uB0A0\uC9DC\uBCC4 \uC2DD\uB2E8 \uB2EC\uB825</h2>
+          <div class="eyebrow">OUR FAMILY MEAL CALENDAR</div>
+          <h2>\u{1F35A} \uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8 \uB2EC\uB825</h2>
+          <p>\uC6B0\uB9AC \uAC00\uC871 \uC544\uCE68\xB7\uC810\uC2EC\xB7\uC800\uB141\uC774\uC5D0\uC694. \uC720\uCE58\uC6D0\xB7\uC5B4\uB9B0\uC774\uC9D1 \uAE09\uC2DD\uD45C\uC640\uB294 \uB530\uB85C \uC800\uC7A5\uB3FC\uC694.</p>
+
+          ${legacy ? `<p class="meal-legacy-note">\uC608\uC804\uC5D0 \uAE30\uAD00\uBCC4\uB85C \uB098\uB258\uC5B4 \uC800\uC7A5\uB3FC \uC788\uB358 \uC2DD\uB2E8\uC744 \uD569\uCCD0\uC11C \uBCF4\uC5EC\uC8FC\uACE0 \uC788\uC5B4\uC694. \uC800\uC7A5\uD558\uBA74 \uC774 \uB2EC \uC804\uCCB4\uAC00 \uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8\uC73C\uB85C \uC62E\uACA8\uC838\uC694.</p>` : ""}
 
           <div class="meal-calendar-head">
             <button type="button" id="prev-month" class="soft-button">\u2190 \uC774\uC804 \uB2EC</button>
@@ -848,7 +919,7 @@ async function openMealCalendar(institutionId) {
           </div>
 
           <div class="meal-detail">
-            <h3>${selectedDate} \uC2DD\uB2E8 \uC785\uB825</h3>
+            <h3>${selectedDate} \uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8</h3>
 
             <label>\u{1F305} \uC544\uCE68
               <textarea id="meal-breakfast" rows="2" placeholder="\uC544\uCE68 \uBA54\uB274\uB97C \uC785\uB825\uD574\uC918">${esc(meal.breakfast || "")}</textarea>
@@ -866,7 +937,7 @@ async function openMealCalendar(institutionId) {
           </div>
         </section>
       </main>`;
-    document.querySelector("#calendar-back").onclick = () => openMealPlan(institutionId);
+    document.querySelector("#calendar-back").onclick = () => openMealPlan();
     document.querySelector("#prev-month").onclick = async () => {
       viewDate = new Date(year, month - 1, 1);
       selectedDate = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, "0")}-01`;
@@ -892,10 +963,10 @@ async function openMealCalendar(institutionId) {
       } else {
         records[selectedDate] = { breakfast, lunch, dinner };
       }
-      const key = `meal-calendar-${institutionId}-${year}-${String(month + 1).padStart(2, "0")}`;
-      const ok = await saveSection(key, { records });
+      const ok = await saveSection(familyMealKey(monthText), { records, month: monthText, scope: "family" });
       if (ok) {
-        showMessage("\uB0A0\uC9DC\uBCC4 \uC2DD\uB2E8\uC744 \uC800\uC7A5\uD588\uC5B4! \u2764\uFE0F");
+        legacy = false;
+        showMessage("\uC6B0\uB9AC\uC9D1 \uC2DD\uB2E8\uC744 \uC800\uC7A5\uD588\uC5B4! \u2764\uFE0F");
         render();
       }
     };

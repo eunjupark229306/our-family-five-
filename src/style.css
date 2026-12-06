@@ -1060,6 +1060,59 @@ form {
   width: 100%;
 }
 
+/* 우리집 식단 (가족 공통) */
+.meal-today-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--card-2);
+}
+
+.meal-today-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.meal-today-label {
+  flex: 0 0 58px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 750;
+}
+
+.meal-today-text {
+  flex: 1;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.meal-today-empty {
+  margin: 12px 0 14px;
+  padding: 14px;
+  border: 1px dashed #d8c2a4;
+  border-radius: 16px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.meal-legacy-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--brown-l);
+  color: var(--brown-d);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .meal-calendar-head {
   display: flex;
   align-items: center;
