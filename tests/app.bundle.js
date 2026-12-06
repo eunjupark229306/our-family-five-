@@ -2150,6 +2150,45 @@ function budgetMonthBar(year, selectedMonth) {
       `).join("")}
     </div>`;
 }
+var BUDGET_LIST_LIMIT = 5;
+var budgetListState = { month: null, open: { pending: false, expense: false, income: false } };
+function budgetResetListState(selectedMonth) {
+  if (budgetListState.month === selectedMonth) return;
+  budgetListState.month = selectedMonth;
+  budgetListState.open = { pending: false, expense: false, income: false };
+}
+function budgetCollapsibleList(key, items, rowMarkup) {
+  if (!items.length) return "";
+  const head = items.slice(0, BUDGET_LIST_LIMIT).map(rowMarkup).join("");
+  if (items.length <= BUDGET_LIST_LIMIT) {
+    return `<div class="budget-list" data-budget-list="${key}">${head}</div>`;
+  }
+  const extraId = `budgetExtra-${key}`;
+  const open = !!budgetListState.open[key];
+  const rest = items.slice(BUDGET_LIST_LIMIT).map(rowMarkup).join("");
+  return `
+    <div class="budget-list" data-budget-list="${key}">
+      ${head}
+      <div class="budget-list-extra" id="${extraId}" data-budget-extra${open ? "" : " hidden"}>${rest}</div>
+    </div>
+    <button type="button" class="budget-more" data-budget-more="${key}" data-total="${items.length}"
+      aria-controls="${extraId}" aria-expanded="${open ? "true" : "false"}">${open ? "\uC811\uAE30 (\uCD5C\uADFC 5\uAC1C\uB9CC \uBCF4\uAE30) \u25B4" : `\uC804\uCCB4 \uBCF4\uAE30 (${items.length}\uAC74) \u25BE`}</button>`;
+}
+function budgetPendingRow(item) {
+  return `
+    <div class="budget-item">
+      <div class="budget-item-main">
+        <strong>${esc(item.title)}</strong>
+        <p>${esc(item.category)} \xB7 ${budgetWon(item.amount)} \xB7 ${esc(item.expected_date || item.transaction_date)}</p>
+      </div>
+      <div class="budget-item-side">
+        <div class="budget-item-acts">
+          <button type="button" class="budget-edit" data-edit-income="${esc(item.id)}" aria-label="\uC218\uC815">\u270F\uFE0F</button>
+          <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">\uC785\uAE08 \uC644\uB8CC</button>
+        </div>
+      </div>
+    </div>`;
+}
 function budgetItemRow(item) {
   const isIncome = item.type === "income";
   return `
@@ -2217,6 +2256,7 @@ async function openBudget(monthParam) {
     return;
   }
   const rows2 = transactions || [];
+  rows2.sort((a, b) => String(b.transaction_date || "").localeCompare(String(a.transaction_date || "")));
   const { start: monthStart, end: monthEnd } = budgetMonthRange(year, selectedMonth);
   const monthMax = budgetMonthEnd(year, selectedMonth);
   const inMonth = (item) => item.transaction_date >= monthStart && item.transaction_date < monthEnd;
@@ -2236,6 +2276,7 @@ async function openBudget(monthParam) {
     String(now.getDate()).padStart(2, "0")
   ].join("-");
   const defaultDate = selectedMonth === now.getMonth() + 1 && year === now.getFullYear() ? todayString : monthStart;
+  budgetResetListState(selectedMonth);
   app.innerHTML = `
     <main class="shell" data-page="budget">
       ${appHeader("money")}
@@ -2296,26 +2337,16 @@ async function openBudget(monthParam) {
       ${pendingIncomes.length ? `
         <section class="card">
           <h2>\u{1F4B5} \uB4E4\uC5B4\uC62C \uC218\uC785</h2>
-          ${pendingIncomes.map((item) => `
-            <div class="budget-item">
-              <div class="budget-item-main">
-                <strong>${esc(item.title)}</strong>
-                <p>${esc(item.category)} \xB7 ${budgetWon(item.amount)} \xB7 ${esc(item.expected_date || item.transaction_date)}</p>
-              </div>
-              <div class="budget-item-side">
-                <div class="budget-item-acts">
-                  <button type="button" class="budget-edit" data-edit-income="${esc(item.id)}" aria-label="\uC218\uC815">\u270F\uFE0F</button>
-                  <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">\uC785\uAE08 \uC644\uB8CC</button>
-                </div>
-              </div>
-            </div>
-          `).join("")}
+          ${budgetCollapsibleList("pending", pendingIncomes, budgetPendingRow)}
         </section>
       ` : ""}
 
       <section class="card">
-        <h2>\u{1F9FE} ${selectedMonth}\uC6D4 \uC9C0\uCD9C \uB0B4\uC5ED</h2>
-        ${monthExpenses.length ? monthExpenses.map(budgetItemRow).join("") : `<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4. \uC774 \uB2EC\uC758 \uD55C \uB2EC \uC608\uC0B0\uC740 ${budgetWon(monthlyBudget)}\uC774\uC57C.</p>`}
+        <div class="budget-card-head">
+          <h2>\u{1F9FE} ${selectedMonth}\uC6D4 \uC9C0\uCD9C \uB0B4\uC5ED</h2>
+          <span class="budget-income-count">${monthExpenses.length}\uAC74 \xB7 ${budgetWon(monthExpense)}</span>
+        </div>
+        ${budgetCollapsibleList("expense", monthExpenses, budgetItemRow) || `<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4. \uC774 \uB2EC\uC758 \uD55C \uB2EC \uC608\uC0B0\uC740 ${budgetWon(monthlyBudget)}\uC774\uC57C.</p>`}
       </section>
 
       <section class="card" id="incomeHistory">
@@ -2324,7 +2355,7 @@ async function openBudget(monthParam) {
           <button type="button" class="budget-income-add" data-income-add>\uFF0B \uC218\uC775 \uCD94\uAC00</button>
         </div>
         <p class="budget-income-count">${monthIncomes.length}\uAC74 \xB7 <strong class="budget-income">+${budgetWon(monthIncome)}</strong></p>
-        ${monthIncomes.length ? monthIncomes.map(budgetItemRow).join("") : '<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4. \uC704 <b>\uFF0B \uC218\uC775 \uCD94\uAC00</b>\uB85C \uCCAB \uC218\uC775\uC744 \uC801\uC5B4 \uBCF4\uC790.</p>'}
+        ${budgetCollapsibleList("income", monthIncomes, budgetItemRow) || '<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4. \uC704 <b>\uFF0B \uC218\uC775 \uCD94\uAC00</b>\uB85C \uCCAB \uC218\uC775\uC744 \uC801\uC5B4 \uBCF4\uC790.</p>'}
       </section>
 
       ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
@@ -2426,6 +2457,19 @@ async function openBudget(monthParam) {
   document.querySelector("#budgetBack").onclick = renderHome;
   document.querySelectorAll("[data-budget-month]").forEach((button) => {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+  document.querySelectorAll("[data-budget-more]").forEach((button) => {
+    button.onclick = () => {
+      const key = button.dataset.budgetMore;
+      const list = document.querySelector(`[data-budget-list="${key}"]`);
+      const extra = list && list.querySelector("[data-budget-extra]");
+      if (!extra) return;
+      const open = button.getAttribute("aria-expanded") === "true";
+      extra.hidden = open;
+      budgetListState.open[key] = !open;
+      button.setAttribute("aria-expanded", open ? "false" : "true");
+      button.textContent = open ? `\uC804\uCCB4 \uBCF4\uAE30 (${button.dataset.total}\uAC74) \u25BE` : "\uC811\uAE30 (\uCD5C\uADFC 5\uAC1C\uB9CC \uBCF4\uAE30) \u25B4";
+    };
   });
   const incomeHistory = document.querySelector("#incomeHistory");
   const incomeListButton = document.querySelector("[data-income-list]");

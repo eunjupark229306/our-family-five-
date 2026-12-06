@@ -2327,6 +2327,51 @@ function budgetMonthBar(year, selectedMonth) {
     </div>`;
 }
 
+// 내역이 많아 화면이 길어지지 않게 최근 5개만 보여 주고, 나머지는 '전체 보기'로 펼친다.
+const BUDGET_LIST_LIMIT = 5;
+// 목록을 펼쳐 둔 상태. 같은 달을 다시 그릴 때(수정·삭제 뒤)는 펼친 상태를 유지하고, 달을 바꾸면 접는다.
+const budgetListState = { month: null, open: { pending: false, expense: false, income: false } };
+
+function budgetResetListState(selectedMonth) {
+  if (budgetListState.month === selectedMonth) return;
+  budgetListState.month = selectedMonth;
+  budgetListState.open = { pending: false, expense: false, income: false };
+}
+
+function budgetCollapsibleList(key, items, rowMarkup) {
+  if (!items.length) return "";
+  const head = items.slice(0, BUDGET_LIST_LIMIT).map(rowMarkup).join("");
+  if (items.length <= BUDGET_LIST_LIMIT) {
+    return `<div class="budget-list" data-budget-list="${key}">${head}</div>`;
+  }
+  const extraId = `budgetExtra-${key}`;
+  const open = !!budgetListState.open[key];
+  const rest = items.slice(BUDGET_LIST_LIMIT).map(rowMarkup).join("");
+  return `
+    <div class="budget-list" data-budget-list="${key}">
+      ${head}
+      <div class="budget-list-extra" id="${extraId}" data-budget-extra${open ? "" : " hidden"}>${rest}</div>
+    </div>
+    <button type="button" class="budget-more" data-budget-more="${key}" data-total="${items.length}"
+      aria-controls="${extraId}" aria-expanded="${open ? "true" : "false"}">${open ? "접기 (최근 5개만 보기) ▴" : `전체 보기 (${items.length}건) ▾`}</button>`;
+}
+
+function budgetPendingRow(item) {
+  return `
+    <div class="budget-item">
+      <div class="budget-item-main">
+        <strong>${esc(item.title)}</strong>
+        <p>${esc(item.category)} · ${budgetWon(item.amount)} · ${esc(item.expected_date || item.transaction_date)}</p>
+      </div>
+      <div class="budget-item-side">
+        <div class="budget-item-acts">
+          <button type="button" class="budget-edit" data-edit-income="${esc(item.id)}" aria-label="수정">✏️</button>
+          <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">입금 완료</button>
+        </div>
+      </div>
+    </div>`;
+}
+
 function budgetItemRow(item) {
   const isIncome = item.type === "income";
   return `
@@ -2432,6 +2477,8 @@ async function openBudget(monthParam) {
   }
 
   const rows = transactions || [];
+  // 최신 날짜가 먼저 오게 해서 '최근 5개'가 항상 가장 최근 내역이 되게 한다.
+  rows.sort((a, b) => String(b.transaction_date || "").localeCompare(String(a.transaction_date || "")));
   const { start: monthStart, end: monthEnd } = budgetMonthRange(year, selectedMonth);
   const monthMax = budgetMonthEnd(year, selectedMonth);
   const inMonth = item => item.transaction_date >= monthStart && item.transaction_date < monthEnd;
@@ -2463,6 +2510,9 @@ async function openBudget(monthParam) {
   const defaultDate = selectedMonth === now.getMonth() + 1 && year === now.getFullYear()
     ? todayString
     : monthStart;
+
+  // 달을 바꾸면 목록은 다시 최근 5개만 보이게 접는다.
+  budgetResetListState(selectedMonth);
 
   app.innerHTML = `
     <main class="shell" data-page="budget">
@@ -2526,28 +2576,17 @@ async function openBudget(monthParam) {
       ${pendingIncomes.length ? `
         <section class="card">
           <h2>💵 들어올 수입</h2>
-          ${pendingIncomes.map(item => `
-            <div class="budget-item">
-              <div class="budget-item-main">
-                <strong>${esc(item.title)}</strong>
-                <p>${esc(item.category)} · ${budgetWon(item.amount)} · ${esc(item.expected_date || item.transaction_date)}</p>
-              </div>
-              <div class="budget-item-side">
-                <div class="budget-item-acts">
-                  <button type="button" class="budget-edit" data-edit-income="${esc(item.id)}" aria-label="수정">✏️</button>
-                  <button type="button" class="budget-receive" data-receive-income="${esc(item.id)}">입금 완료</button>
-                </div>
-              </div>
-            </div>
-          `).join("")}
+          ${budgetCollapsibleList("pending", pendingIncomes, budgetPendingRow)}
         </section>
       ` : ""}
 
       <section class="card">
-        <h2>🧾 ${selectedMonth}월 지출 내역</h2>
-        ${monthExpenses.length
-          ? monthExpenses.map(budgetItemRow).join("")
-          : `<p class="budget-empty">아직 등록된 지출이 없어. 이 달의 한 달 예산은 ${budgetWon(monthlyBudget)}이야.</p>`}
+        <div class="budget-card-head">
+          <h2>🧾 ${selectedMonth}월 지출 내역</h2>
+          <span class="budget-income-count">${monthExpenses.length}건 · ${budgetWon(monthExpense)}</span>
+        </div>
+        ${budgetCollapsibleList("expense", monthExpenses, budgetItemRow)
+          || `<p class="budget-empty">아직 등록된 지출이 없어. 이 달의 한 달 예산은 ${budgetWon(monthlyBudget)}이야.</p>`}
       </section>
 
       <section class="card" id="incomeHistory">
@@ -2556,9 +2595,8 @@ async function openBudget(monthParam) {
           <button type="button" class="budget-income-add" data-income-add>＋ 수익 추가</button>
         </div>
         <p class="budget-income-count">${monthIncomes.length}건 · <strong class="budget-income">+${budgetWon(monthIncome)}</strong></p>
-        ${monthIncomes.length
-          ? monthIncomes.map(budgetItemRow).join("")
-          : '<p class="budget-empty">아직 등록된 수입이 없어. 위 <b>＋ 수익 추가</b>로 첫 수익을 적어 보자.</p>'}
+        ${budgetCollapsibleList("income", monthIncomes, budgetItemRow)
+          || '<p class="budget-empty">아직 등록된 수입이 없어. 위 <b>＋ 수익 추가</b>로 첫 수익을 적어 보자.</p>'}
       </section>
 
       ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
@@ -2662,6 +2700,23 @@ async function openBudget(monthParam) {
 
   document.querySelectorAll("[data-budget-month]").forEach(button => {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
+  });
+
+  // '전체 보기 / 접기' — 화면을 다시 그리지 않고 목록만 펼치거나 접는다.
+  document.querySelectorAll("[data-budget-more]").forEach(button => {
+    button.onclick = () => {
+      const key = button.dataset.budgetMore;
+      const list = document.querySelector(`[data-budget-list="${key}"]`);
+      const extra = list && list.querySelector("[data-budget-extra]");
+      if (!extra) return;
+      const open = button.getAttribute("aria-expanded") === "true";
+      extra.hidden = open;
+      budgetListState.open[key] = !open;
+      button.setAttribute("aria-expanded", open ? "false" : "true");
+      button.textContent = open
+        ? `전체 보기 (${button.dataset.total}건) ▾`
+        : "접기 (최근 5개만 보기) ▴";
+    };
   });
 
   // 수입 카드를 누르면 입력 폼 대신 그 달 수익 목록으로 바로 이동한다.
