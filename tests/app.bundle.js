@@ -1716,10 +1716,10 @@ async function openHouseholdManagement() {
   }
   render();
 }
-var BUDGET_MONTHLY_FALLBACK = 1775333;
+var BUDGET_MONTHLY_FALLBACK = 1777090;
 var BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 var BUDGET_CATEGORY_PLANS = [
-  { label: "\uC2DD\uBE44\xB7\uC0DD\uD544\uD488", budget: 55e4, cats: ["\uC2DD\uBE44\xB7\uC0DD\uD544\uD488"] },
+  { label: "\uC2DD\uBE44\xB7\uC0DD\uD544\uD488", budget: 551757, cats: ["\uC2DD\uBE44\xB7\uC0DD\uD544\uD488"] },
   { label: "\uC758\uB8CC\uBE44", budget: 1e5, cats: ["\uC758\uB8CC\uBE44"] },
   { label: "\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", budget: 5e4, cats: ["\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", "\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488"] },
   { label: "OTT\xB7\uAD6C\uB3C5\uB8CC", budget: 44e3, cats: ["OTT"] },

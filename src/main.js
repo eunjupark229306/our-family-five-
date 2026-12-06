@@ -1804,16 +1804,16 @@ async function openHouseholdManagement() {
 
 
 
-// ===== 가계부: 한 달 예산(1,775,333원) 기준 + 1~12월 월별 확인 =====
-// 2026-12-05 OTT·구독료를 40,000원 → 44,000원으로 올려 한 달 예산도 +4,000원.
-const BUDGET_MONTHLY_FALLBACK = 1775333;
-// 웹 가계부를 열 때 설정 행이 옛 값(2070000·1771333 등)이면 위 값으로 자동 보정한다.
+// ===== 가계부: 한 달 예산(1,777,090원) 기준 + 1~12월 월별 확인 =====
+// 2026-12-06 2027년 가용자금 21,325,081원을 12개월로 나눠 한 달 예산을 1,777,090원으로 바꿈.
+const BUDGET_MONTHLY_FALLBACK = 1777090;
+// 웹 가계부를 열 때 설정 행이 옛 값(2070000·1771333·1775333 등)이면 위 값으로 자동 보정한다.
 const BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
-// 은주 님이 확정한 종목별 월 예산(합계 1,775,333원).
+// 은주 님이 확정한 종목별 월 예산(합계 1,777,090원).
 // cats는 실제 지출 내역에 저장되는 항목 이름이고, 교육·보육처럼 화면에서 합쳐 보는 항목은 여럿을 묶는다.
 const BUDGET_CATEGORY_PLANS = [
-  { label: "식비·생필품", budget: 550000, cats: ["식비·생필품"] },
+  { label: "식비·생필품", budget: 551757, cats: ["식비·생필품"] },
   { label: "의료비", budget: 100000, cats: ["의료비"] },
   { label: "장난감·준비물", budget: 50000, cats: ["장난감·준비물", "장난감·용품"] },
   { label: "OTT·구독료", budget: 44000, cats: ["OTT"] },
@@ -1955,15 +1955,15 @@ async function openBudget(monthParam) {
 
   const now = new Date();
   const year = now.getFullYear();
-  // 한 달 예산은 1,775,333원. 설정 행이 없거나 예전 값(2070000·1771333)이 남아 있으면 아래에서 1,775,333원으로 맞춘다.
+  // 한 달 예산은 1,777,090원. 설정 행이 없거나 예전 값(2070000·1771333·1775333)이 남아 있으면 아래에서 1,777,090원으로 맞춘다.
   const monthlyBudget = BUDGET_MONTHLY_FALLBACK;
   const requestedMonth = Number(monthParam);
   const selectedMonth = Number.isFinite(requestedMonth) && requestedMonth >= 1 && requestedMonth <= 12
     ? Math.round(requestedMonth)
     : now.getMonth() + 1;
 
-  // 설정 행이 없으면 한 달 예산(1,775,333원)·초기잔액 0으로 만들어 두고,
-  // 예전 1년 예산 값(2070000)이나 지난달 값(1771333)이 남아 있으면 1,775,333원으로 고친다.
+  // 설정 행이 없으면 한 달 예산(1,777,090원)·초기잔액 0으로 만들어 두고,
+  // 예전 1년 예산 값(2070000)이나 지난 값(1771333·1775333)이 남아 있으면 1,777,090원으로 고친다.
   const budgetSettingsPayload = { monthly_budget: monthlyBudget, initial_balance: 0 };
   const needsSettingsFix = !settings ||
     Number(settings.monthly_budget) !== monthlyBudget ||
@@ -1997,7 +1997,7 @@ async function openBudget(monthParam) {
         }
       }
     } catch (error) {
-      // 설정을 못 고쳐도 화면은 한 달 예산 1,775,333원으로 그대로 동작한다.
+      // 설정을 못 고쳐도 화면은 한 달 예산 1,777,090원으로 그대로 동작한다.
     }
   }
 
