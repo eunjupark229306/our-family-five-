@@ -111,13 +111,13 @@ assert(page.includes("12월 항목별 지출"), "12월 항목별 지출 카드�
   assert(page.includes(label), `항목별 지출에 '${label}' 종목이 있다`);
 });
 assert(page.includes("종목 예산 합계"), "종목 예산 합계 줄이 보인다");
-assert(page.includes("551,757원"), "식비·생필품 예산 551,757원이 보인다");
+assert(page.includes("538,757원"), "식비·생필품 예산 538,757원이 보인다");
 assert(page.includes("133,333원"), "교육·보육 예산 133,333원이 보인다");
 assert(page.includes("44,000원"), "OTT·구독료 예산 44,000원이 보인다");
-assert(page.includes("431,757원 남음"), "식비·생필품 남은 금액이 보인다");
+assert(page.includes("418,757원 남음"), "식비·생필품 남은 금액이 보인다");
 assert(page.includes("100,000원 남음"), "지출 0원인 의료비도 예산이 남은 것으로 보인다");
 assert(page.includes("322,000원"), "대출금 예산 322,000원이 보인다");
-assert(page.includes("0원 남음"), "통신비 26,000원을 다 써 0원 남음으로 보인다");
+assert(page.includes("39,000원") && page.includes("13,000원 남음"), "통신비 예산 39,000원에서 26,000원을 써 13,000원 남음으로 보인다");
 
 const expenseOptions = [...window.document.querySelectorAll("#expenseCategory option")].map(option => option.value);
 assert(expenseOptions.includes("의료비"), "지출 항목에 '의료비'가 있다");

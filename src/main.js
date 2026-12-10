@@ -2228,8 +2228,10 @@ const BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
 // 은주 님이 확정한 종목별 월 예산(합계 1,777,090원).
 // cats는 실제 지출 내역에 저장되는 항목 이름이고, 교육·보육처럼 화면에서 합쳐 보는 항목은 여럿을 묶는다.
+// 2026-12-10 KT M모바일 0600 회선 번호이동으로 3회선 실제 요금이 38,930원(우리원 2,100 + 헬로 18,330 + KT엠 18,500)이 되어
+// 통신비를 26,000→39,000원으로 올리고, 늘어난 13,000원은 식비·생필품(551,757→538,757원)에서 뺐다. 총 월 예산은 그대로다.
 const BUDGET_CATEGORY_PLANS = [
-  { label: "식비·생필품", budget: 551757, cats: ["식비·생필품"] },
+  { label: "식비·생필품", budget: 538757, cats: ["식비·생필품"] },
   { label: "의료비", budget: 100000, cats: ["의료비"] },
   { label: "장난감·준비물", budget: 50000, cats: ["장난감·준비물", "장난감·용품"] },
   { label: "OTT·구독료", budget: 44000, cats: ["OTT"] },
@@ -2238,7 +2240,7 @@ const BUDGET_CATEGORY_PLANS = [
   { label: "관리비·가스", budget: 270000, cats: ["관리비·가스"] },
   { label: "청약", budget: 80000, cats: ["청약", "청약저축"] },
   { label: "교육·보육", budget: 133333, cats: ["교육비", "보육료"] },
-  { label: "통신비", budget: 26000, cats: ["통신비"] }
+  { label: "통신비", budget: 39000, cats: ["통신비"] }
 ];
 
 function budgetCatPlan(expenses) {
