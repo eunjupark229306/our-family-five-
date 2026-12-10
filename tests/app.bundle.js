@@ -703,7 +703,7 @@ async function loadHomeToday() {
     if (soonList.length) {
       const shown = soonList.slice(0, 3).map((item) => {
         const when = scheduleBucketOf(item) === "today" ? "\uC624\uB298" : "\uB0B4\uC77C";
-        return `${when} ${item.child && item.child !== "\uC804\uCCB4" ? item.child + " " : ""}${item.title}`;
+        return `${when} ${item.title}`;
       });
       lines.push(`\u{1F4C5} ${shown.join(" \xB7 ")}${soonList.length > shown.length ? ` \uC678 ${soonList.length - shown.length}\uAC74` : ""}`);
     }

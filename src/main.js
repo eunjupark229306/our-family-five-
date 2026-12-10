@@ -595,7 +595,7 @@ async function loadHomeToday() {
     if (soonList.length) {
       const shown = soonList.slice(0, 3).map(item => {
         const when = scheduleBucketOf(item) === "today" ? "오늘" : "내일";
-        return `${when} ${item.child && item.child !== "전체" ? item.child + " " : ""}${item.title}`;
+        return `${when} ${item.title}`;
       });
       lines.push(`📅 ${shown.join(" · ")}${soonList.length > shown.length ? ` 외 ${soonList.length - shown.length}건` : ""}`);
     }
