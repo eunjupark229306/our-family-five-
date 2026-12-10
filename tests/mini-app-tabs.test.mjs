@@ -11,6 +11,17 @@ if (!existsSync(PAGE)) {
 }
 const html = readFileSync(PAGE, "utf8");
 
+// 오늘·내일·지난 날짜는 오늘 기준으로 만든다(날짜가 바뀌어도 테스트가 살아 있게).
+const dayOffset = offset => {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+const TODAY_KEY = dayOffset(0);
+const TOMORROW_KEY = dayOffset(1);
+const PAST_KEY = dayOffset(-3);
+const SOON_KEY = dayOffset(9);
+
 const initialData = {
   ok: true,
   month: "2026-12",
@@ -26,6 +37,14 @@ const initialData = {
   cards: { cards: [], memberships: [] },
   deals: { records: [{ shop: "G마켓", name: "애들마스크 200매", price: 13790, quantity: 200, unit: "장", unitPrice: 68.95, unitLabel: "장당", date: "2026-12-06" }] },
   house: { tasks: [{ id: "1", name: "거실 청소", done: false }] },
+  kids: {
+    items: [
+      { id: "k-past", date: PAST_KEY, child: "이든", title: "지난 태권도", done: false, createdAt: "2026-11-20T00:00:00.000Z" },
+      { id: "k-today", date: TODAY_KEY, time: "17:30", child: "이든", title: "이든 태권도", memo: "도복 챙기기", done: false, createdAt: "2026-12-01T00:00:00.000Z" },
+      { id: "k-tom", date: TOMORROW_KEY, child: "가온", title: "가온 소풍", done: false, createdAt: "2026-12-02T00:00:00.000Z" },
+      { id: "k-all", date: SOON_KEY, child: "전체", title: "가족 사진관", done: true, createdAt: "2026-12-03T00:00:00.000Z" }
+    ]
+  },
   meal: { month: "2026-12", family: { today: { dinner: "뼈해장국" } }, institutions: [] },
   settings: { institutions: [], children: [] }
 };
@@ -80,7 +99,7 @@ await tick(60);
 // 1) 탭 바 6개
 const tabLabels = [...document.querySelectorAll("#tabbar button")].map(b => b.textContent.trim());
 assert(tabLabels.length === 6, "하단 탭 6개");
-assert(tabLabels.join("|") === "🏠홈|🍚식단|🧊냉장고·장|🔥알뜰|💰돈관리|🧹집안일", "탭 이름: " + tabLabels.join("|"));
+assert(tabLabels.join("|") === "🏠홈|🍚식단|🧊냉장고·장|🔥알뜰|💰돈관리|📅일정", "탭 이름: " + tabLabels.join("|"));
 
 // 2) 홈: 오늘 요약 · 메모 · 빠른 이동
 assert(text().includes("오늘의 우리집 식단"), "홈에 오늘 식단");
@@ -140,10 +159,77 @@ await click('[data-act="sub-tab"][data-id="shopping"][data-sub="shopping"]');
 assert(text().includes("장보기 목록") && text().includes("만두"), "장보기 목록");
 assert(text().includes("마트 행사는 🔥 알뜰 탭"), "마트행사 안내");
 
-// 10) 집안
+// 10) 일정 탭 → 하위 칩(집안일/애들일정)
 await click('#tabbar button[data-tab="house"]');
 assert(text().includes("거실 청소"), "집안일 목록");
-assert(document.querySelector(".subnav") === null, "집안 탭에는 하위 칩이 없다");
+const houseSubs = [...document.querySelectorAll(".subnav-btn")].map(b => b.textContent.replace(/\s+/g, ""));
+assert(houseSubs.join("|") === "🧹집안일|🧒애들일정", "일정 하위 칩: " + houseSubs.join("|"));
+assert(document.querySelector(".subnav-btn.on").textContent.includes("집안일"), "일정 탭 기본은 집안일");
+
+// 11) 🧒 애들일정
+await click('[data-act="sub-tab"][data-id="house"][data-sub="kids"]');
+assert(text().includes("🧒 애들일정"), "애들일정 화면");
+assert(text().includes("이든 태권도") && text().includes("가온 소풍"), "오늘·내일 일정이 보인다");
+assert(text().includes("오늘 · D-DAY") && text().includes("내일 · D-1"), "오늘·내일 배지");
+assert(text().includes("도복 챙기기"), "메모도 보인다");
+assert(!text().includes("지난 태권도"), "지난 일정은 접혀 있다");
+assert(text().includes("지난 일정 1건 보기"), "지난 일정 보기 버튼");
+const kidOrder = [...document.querySelectorAll(".kids-card .kids-title")].map(n => n.textContent.trim());
+assert(kidOrder[0] === "이든 태권도", "날짜순 정렬: " + kidOrder.join(" > "));
+
+await click('[data-act="kid-past"]');
+assert(text().includes("지난 태권도"), "지난 일정 펼치기");
+await click('[data-act="kid-past"]');
+
+await click('[data-act="kid-filter"][data-id="가온"]');
+assert(text().includes("가온 소풍") && !text().includes("이든 태권도"), "가온 필터");
+await click('[data-act="kid-filter"][data-id="전체"]');
+assert(text().includes("이든 태권도"), "전체 필터로 복귀");
+
+// 추가 시트
+await click('[data-act="kid-add"]');
+assert(document.querySelector(".sheet") && text().includes("일정 추가") === false, "추가 시트가 열린다");
+const sheetText = document.querySelector(".sheet").textContent.replace(/\s+/g, " ");
+assert(sheetText.includes("일정 추가"), "시트 제목");
+document.getElementById("kidDate").value = TOMORROW_KEY;
+document.getElementById("kidTime").value = "10:00";
+document.getElementById("kidTitle").value = "겨운이 예방접종";
+document.getElementById("kidMemo").value = "보건소 10시";
+await click('[data-kid-pick="겨운"]');
+assert(document.querySelector('[data-kid-pick="겨운"]').classList.contains("on"), "아이 선택 토글");
+await click("#kidSave");
+await tick(40);
+const added = calls.filter(c => c.path === "api/schedule" && c.body.action === "add").pop();
+assert(!!added, "일정 추가 요청");
+assert(added && added.body.item.title === "겨운이 예방접종" && added.body.item.child === "겨운"
+  && added.body.item.date === TOMORROW_KEY && added.body.item.time === "10:00" && added.body.item.memo === "보건소 10시", "추가 요청 내용");
+
+// 체크
+await click('[data-act="kid-toggle"]');
+const toggled = calls.filter(c => c.path === "api/schedule" && c.body.action === "toggle").pop();
+assert(!!toggled && toggled.body.done === true, "완료 체크 요청");
+
+// 수정
+await click('[data-act="kid-edit"]');
+const editSheet = document.querySelector(".sheet").textContent.replace(/\s+/g, " ");
+assert(editSheet.includes("일정 수정"), "수정 시트");
+assert(document.getElementById("kidTitle").value === "이든 태권도", "수정 시 현재 값 채움");
+document.getElementById("kidTitle").value = "이든 태권도(보강)";
+await click("#kidSave");
+const updated = calls.filter(c => c.path === "api/schedule" && c.body.action === "update").pop();
+assert(!!updated && updated.body.id === "k-today" && updated.body.item.title === "이든 태권도(보강)", "수정 요청 내용");
+
+// 삭제(확인 시트에서 한 번 더 누른다)
+await click('[data-act="kid-del"]');
+assert(document.querySelector(".sheet"), "삭제 확인 시트");
+await click("[data-yes]");
+await tick(40);
+const deleted = calls.filter(c => c.path === "api/schedule" && c.body.action === "delete").pop();
+assert(!!deleted && deleted.body.id === "k-today", "삭제 요청");
+
+// 집안일 화면으로 복귀
+await click('[data-act="sub-tab"][data-id="house"][data-sub="household"]');
+assert(text().includes("거실 청소"), "집안일 화면으로 돌아온다");
 
 console.log(failures ? `${failures}건 실패` : "미니앱 검증 통과");
 window.close();

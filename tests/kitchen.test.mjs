@@ -87,7 +87,7 @@ assert(text().includes("오늘 요약"), "홈에 오늘 요약이 있다");
 assert(text().includes("우유 사기"), "홈 메모장에 기존 메모가 보인다");
 assert(text().includes("빠른 이동"), "홈에 빠른 이동이 있다");
 const quickLabels = [...window.document.querySelectorAll(".quick-card .quick-name")].map(node => node.textContent.trim());
-assert(quickLabels.length === 5 && quickLabels.join("|") === "식단|냉장고·장|알뜰|돈관리|집안일", "빠른 이동 5개: " + quickLabels.join("|"));
+assert(quickLabels.length === 5 && quickLabels.join("|") === "식단|냉장고·장|알뜰|돈관리|일정", "빠른 이동 5개: " + quickLabels.join("|"));
 assert(text().includes("장볼 것"), "오늘 요약에 장볼 것이 있다");
 
 // 2) 냉장고·장: 기존 냉장고 데이터가 냉장실로 보인다
@@ -177,11 +177,12 @@ await click(window.document.querySelector('[data-subtab="money"][data-sub="budge
 await tick(60);
 assert(text().includes("정가네 가계부"), "가계부로 돌아온다");
 
-// 10) 집안일
+// 10) 일정 탭 → 집안일(기존 화면 그대로)
 await click(window.document.querySelector('[data-nav="house"]'));
 await tick(40);
 assert(text().includes("거실 청소"), "집안일 항목이 보인다");
-assert(window.document.querySelector(".qtab.on").textContent.includes("집안일"), "집안일 탭이 활성");
+assert(window.document.querySelector(".qtab.on").textContent.includes("일정"), "일정 탭이 활성");
+assert(window.document.querySelector(".subnav-btn.on").textContent.includes("집안일"), "일정 탭 기본 화면은 집안일");
 
 console.log(errors.length ? "오류: " + errors.join(" / ") : "JS 오류 0건");
 if (errors.length) process.exitCode = 1;

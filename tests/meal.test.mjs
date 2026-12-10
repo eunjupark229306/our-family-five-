@@ -30,24 +30,29 @@ process.on("unhandledRejection", reason => errors.push("unhandledRejection: " + 
 
 const { rows } = await import("./supabase-stub.js");
 
-// 실제 DB 모양 그대로: 오늘(12-06)은 유치원 달력 키에만 들어 있는 우리집 식단
-rows.set("meal-calendar-kindergarten-2026-12", {
+// 날짜에 기대지 않도록 오늘 날짜를 그때그때 만든다(예전엔 12-06으로 고정돼 12월 6일에만 통과했다).
+const now = new Date();
+const MONTH = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+const TODAY = `${MONTH}-${String(now.getDate()).padStart(2, "0")}`;
+
+// 실제 DB 모양 그대로: 오늘은 유치원 달력 키에만 들어 있는 우리집 식단
+rows.set(`meal-calendar-kindergarten-${MONTH}`, {
   records: {
-    "2026-12-06": {
+    [TODAY]: {
       breakfast: "모닝빵+사과+우유",
       lunch: "잡채밥",
       dinner: "뼈해장국+어묵탕+동태전+떡갈비"
     }
   }
 });
-rows.set("meal-kindergarten-2026-12", {
-  month: "2026-12",
+rows.set(`meal-kindergarten-${MONTH}`, {
+  month: MONTH,
   note: "유치원 메모",
   photo: "data:image/jpeg;base64,AAAA",
   institutionId: "kindergarten"
 });
-rows.set("meal-daycare-2026-12", {
-  month: "2026-12",
+rows.set(`meal-daycare-${MONTH}`, {
+  month: MONTH,
   note: "어린이집 메모",
   photo: "data:image/jpeg;base64,BBBB",
   institutionId: "daycare"
@@ -87,19 +92,19 @@ page = text();
 must(page.includes("우리집 식단 달력"), "우리집 식단 달력 화면");
 must(doc.querySelector("#meal-breakfast").value === "모닝빵+사과+우유", "달력에 기존 아침 값이 채워짐");
 must(doc.querySelector("#meal-lunch").value === "잡채밥", "달력에 기존 점심 값이 채워짐");
-must(doc.querySelector("[data-meal-day='2026-12-06'] .meal-day-mark").textContent === "●", "12-06 기록 표시");
+must(doc.querySelector(`[data-meal-day='${TODAY}'] .meal-day-mark`).textContent === "●", "오늘 기록 표시");
 
 // 3) 저장하면 공통 키로만 저장되고, 예전 기관별 키는 그대로 남는다
 doc.querySelector("#meal-lunch").value = "잡채밥+계란후라이";
 doc.querySelector("#save-calendar-meal").click();
 await wait(80);
-const family = rows.get("meal-calendar-family-2026-12");
-must(family && family.records["2026-12-06"].lunch === "잡채밥+계란후라이", "meal-calendar-family-2026-12 로 저장됨");
-must(family.records["2026-12-06"].breakfast === "모닝빵+사과+우유" && family.records["2026-12-06"].dinner.includes("뼈해장국"),
+const family = rows.get(`meal-calendar-family-${MONTH}`);
+must(family && family.records[TODAY].lunch === "잡채밥+계란후라이", "meal-calendar-family-{월} 로 저장됨");
+must(family.records[TODAY].breakfast === "모닝빵+사과+우유" && family.records[TODAY].dinner.includes("뼈해장국"),
   "합쳐진 나머지 값도 함께 보존됨");
-const legacyBefore = rows.get("meal-calendar-kindergarten-2026-12");
-must(legacyBefore.records["2026-12-06"].lunch === "잡채밥", "예전 유치원 달력 키는 손대지 않고 그대로");
-must(rows.has("meal-kindergarten-2026-12") && rows.has("meal-daycare-2026-12"), "급식표 사진 키 2개 그대로");
+const legacyBefore = rows.get(`meal-calendar-kindergarten-${MONTH}`);
+must(legacyBefore.records[TODAY].lunch === "잡채밥", "예전 유치원 달력 키는 손대지 않고 그대로");
+must(rows.has(`meal-kindergarten-${MONTH}`) && rows.has(`meal-daycare-${MONTH}`), "급식표 사진 키 2개 그대로");
 
 // 4) 다시 식단으로 — 저장한 값이 보이고, 안내 문구는 사라짐
 doc.querySelector("#calendar-back").click();

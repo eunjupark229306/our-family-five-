@@ -43,7 +43,7 @@ if (titles.length !== 6) {
   console.error(`✗ 상단 탭이 6개가 아니다 (${titles.length}개)`);
   process.exitCode = 1;
 }
-if (labels.join("|") !== "홈|식단|냉장고·장|알뜰|돈관리|집안일") {
+if (labels.join("|") !== "홈|식단|냉장고·장|알뜰|돈관리|일정") {
   console.error("✗ 탭 이름이 6개 개편안과 다르다: " + labels.join("|"));
   process.exitCode = 1;
 }

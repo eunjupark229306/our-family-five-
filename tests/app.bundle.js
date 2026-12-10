@@ -224,13 +224,14 @@ var navItems = [
   { key: "kitchen", icon: "\u{1F9CA}", label: "\uB0C9\uC7A5\uACE0\xB7\uC7A5", sub: "\uB0C9\uC7A5\uC2E4 \xB7 \uB0C9\uB3D9\uC2E4 \xB7 \uC7A5\uBCF4\uAE30" },
   { key: "savings", icon: "\u{1F525}", label: "\uC54C\uB730", sub: "\uCFE0\uD3F0 \xB7 \uB9C8\uD2B8\uD589\uC0AC \xB7 \uD56B\uB51C" },
   { key: "money", icon: "\u{1F4B0}", label: "\uB3C8\uAD00\uB9AC", sub: "\uAC00\uACC4\uBD80 \xB7 \uCE74\uB4DC" },
-  { key: "house", icon: "\u{1F9F9}", label: "\uC9D1\uC548\uC77C", sub: "\uC6B0\uB9AC \uC9D1 \uD560 \uC77C" }
+  { key: "house", icon: "\u{1F4C5}", label: "\uC77C\uC815", sub: "\uC9D1\uC548\uC77C \xB7 \uC560\uB4E4\uC77C\uC815" }
 ];
-var tabSubs = { kitchen: "fridge", savings: "coupons", money: "budget" };
+var tabSubs = { kitchen: "fridge", savings: "coupons", money: "budget", house: "household" };
 var subNavItems = {
   kitchen: [["fridge", "\u{1F9CA}", "\uB0C9\uC7A5\uC2E4"], ["freezer", "\u2744\uFE0F", "\uB0C9\uB3D9\uC2E4"], ["shopping", "\u{1F6D2}", "\uC7A5\uBCF4\uAE30"]],
   savings: [["coupons", "\u{1F3AB}", "\uCFE0\uD3F0\uD568"], ["events", "\u{1F3EA}", "\uB9C8\uD2B8\uD589\uC0AC"], ["deals", "\u{1F525}", "\uD56B\uB51C\uAE30\uB85D"]],
-  money: [["budget", "\u{1F4B0}", "\uAC00\uACC4\uBD80"], ["cards", "\u{1F4B3}", "\uCE74\uB4DC"]]
+  money: [["budget", "\u{1F4B0}", "\uAC00\uACC4\uBD80"], ["cards", "\u{1F4B3}", "\uCE74\uB4DC"]],
+  house: [["household", "\u{1F9F9}", "\uC9D1\uC548\uC77C"], ["kids", "\u{1F9D2}", "\uC560\uB4E4\uC77C\uC815"]]
 };
 function navItem(key) {
   return navItems.find((item) => item.key === key) || null;
@@ -465,6 +466,7 @@ async function renderHome() {
         <div class="today-grid" id="today-grid">
           <div class="today-loading">\uC624\uB298 \uAC83\uB4E4\uC744 \uBAA8\uC73C\uB294 \uC911\u2026</div>
         </div>
+        <p class="today-note" id="today-note"></p>
       </section>
 
       <section class="card home-memo">
@@ -634,11 +636,12 @@ async function loadHomeToday() {
   const stamp = document.querySelector("#today-date");
   if (stamp) stamp.textContent = dayLabel;
   const pick = (result) => result && result.ok ? result.value : null;
-  const [shoppingRes, couponsRes, houseRes, familyMealRes] = await Promise.all([
+  const [shoppingRes, couponsRes, houseRes, familyMealRes, kidsRes] = await Promise.all([
     readSection("shopping-fridge"),
     readSection(COUPON_KEY),
     readSection("household-management"),
-    readSection(`meal-calendar-family-${month}`)
+    readSection(`meal-calendar-family-${month}`),
+    readSection(KIDS_SCHEDULE_KEY)
   ]);
   if (!grid.isConnected) return;
   const shopping = pick(shoppingRes) || {};
@@ -655,6 +658,10 @@ async function loadHomeToday() {
     return left !== null && left >= 0 && left <= 3;
   }).length;
   const tasks = (pick(houseRes)?.tasks || []).filter((task) => !task.done).length;
+  const kidsOpen = (pick(kidsRes)?.items || []).filter((item) => item && item.title && !item.done);
+  const kidsToday = kidsOpen.filter((item) => scheduleBucketOf(item) === "today");
+  const kidsTomorrow = kidsOpen.filter((item) => scheduleBucketOf(item) === "tomorrow");
+  const kidsSoon = kidsToday.length + kidsTomorrow.length;
   let meal = pick(familyMealRes)?.records?.[today] || null;
   if (!meal || !meal.breakfast && !meal.lunch && !meal.dinner) {
     const [kinderRes, daycareRes] = await Promise.all([
@@ -686,9 +693,24 @@ async function loadHomeToday() {
     stat("kitchen", "shopping", "\u{1F6D2}", `${shoppingOpen}\uAC1C`, "\uC7A5\uBCFC \uAC83"),
     stat("kitchen", "fridge", "\u{1F9CA}", `\uB0C9\uC7A5 ${fridgeCount} \xB7 \uB0C9\uB3D9 ${freezerCount}`, "\uB0C9\uC7A5\uC2E4 \xB7 \uB0C9\uB3D9\uC2E4"),
     stat("savings", "coupons", "\u{1F3AB}", `${coupons.length}\uC7A5${soonCoupons ? ` \xB7 ${soonCoupons}\uC7A5 \uC784\uBC15` : ""}`, "\uC4F8 \uC218 \uC788\uB294 \uCFE0\uD3F0"),
-    stat("house", "", "\u{1F9F9}", `${tasks}\uAC1C`, "\uC9D1\uC548\uC77C \uB0A8\uC74C"),
+    stat("house", "kids", "\u{1F4C5}", kidsSoon ? `${kidsSoon}\uAC1C` : "\uC5C6\uC5B4\uC694", "\uC624\uB298\xB7\uB0B4\uC77C \uC560\uB4E4\uC77C\uC815"),
     stat("money", "budget", "\u{1F4B0}", budgetLeft === null ? "\uAC00\uACC4\uBD80\uC5D0\uC11C" : budgetWon(budgetLeft), "\uC774\uBC88 \uB2EC \uB0A8\uC740 \uC608\uC0B0")
   ].join("");
+  const note = document.querySelector("#today-note");
+  if (note) {
+    const lines = [];
+    const soonList = [...kidsToday, ...kidsTomorrow];
+    if (soonList.length) {
+      const shown = soonList.slice(0, 3).map((item) => {
+        const when = scheduleBucketOf(item) === "today" ? "\uC624\uB298" : "\uB0B4\uC77C";
+        return `${when} ${item.child && item.child !== "\uC804\uCCB4" ? item.child + " " : ""}${item.title}`;
+      });
+      lines.push(`\u{1F4C5} ${shown.join(" \xB7 ")}${soonList.length > shown.length ? ` \uC678 ${soonList.length - shown.length}\uAC74` : ""}`);
+    }
+    if (tasks) lines.push(`\u{1F9F9} \uC9D1\uC548\uC77C ${tasks}\uAC1C \uB0A8\uC74C`);
+    note.textContent = lines.join("\u3000");
+    note.hidden = lines.length === 0;
+  }
 }
 async function openTab(key, sub) {
   if (!key || key === "home") return renderHome();
@@ -696,8 +718,12 @@ async function openTab(key, sub) {
   if (key === "kitchen") return openShoppingFridge(sub || tabSubs.kitchen);
   if (key === "savings") return openSavings(sub || tabSubs.savings);
   if (key === "money") return openMoney(sub || tabSubs.money);
-  if (key === "house") return openHouseholdManagement();
+  if (key === "house") return openSchedule(sub || tabSubs.house);
   return renderHome();
+}
+function openSchedule(sub) {
+  tabSubs.house = sub === "kids" ? "kids" : "household";
+  return tabSubs.house === "kids" ? openKidsSchedules() : openHouseholdManagement();
 }
 function openSavings(sub) {
   tabSubs.savings = sub === "events" || sub === "deals" ? sub : "coupons";
@@ -716,7 +742,7 @@ var LEGACY_SECTIONS = {
   "\uD56B\uB51C\uC815\uB9AC": ["savings", "deals"],
   "\uCE74\uB4DC/\uBA64\uBC84\uC2ED": ["money", "cards"],
   "\uAC00\uACC4\uBD80": ["money", "budget"],
-  "\uC9D1\uC548 \uAD00\uB9AC": ["house"]
+  "\uC9D1\uC548 \uAD00\uB9AC": ["house", "household"]
 };
 async function openSection(title) {
   if (!title || title === "\uD648") return renderHome();
@@ -1982,13 +2008,14 @@ async function openHouseholdManagement() {
   }
   function render() {
     app.innerHTML = `
-      <main class="shell">
+      <main class="shell" data-page="schedule">
         ${appHeader("house")}
         <button class="back-button" id="houseBack">\u2190 \uD648\uC73C\uB85C</button>
+        ${subNav("house", "household")}
 
         <header class="page-header">
           <div class="eyebrow">OUR FAMILY HOME</div>
-          <h1>\u{1F9F9} \uC6B0\uB9AC\uC9D1 \uC9D1\uC548\uC77C</h1>
+          <h1>\u{1F9F9} \uC9D1\uC548\uC77C</h1>
           <p>\uC624\uB298 \uD560 \uC77C\uC744 \uD558\uB098\uC529 \uC815\uB9AC\uD574 \uBD10\uC694.</p>
         </header>
 
@@ -2060,6 +2087,328 @@ async function openHouseholdManagement() {
         if (await saveTasks()) render();
       };
     });
+  }
+  render();
+}
+var KIDS_SCHEDULE_KEY = "kids-schedules";
+var KIDS_CHOICES = ["\uC804\uCCB4", "\uC774\uB4E0", "\uAC00\uC628", "\uACA8\uC6B4"];
+function scheduleDiff(dateText) {
+  const parts = String(dateText || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n) || n <= 0)) return null;
+  const [year, month, day] = parts;
+  const target = new Date(year, month - 1, day);
+  const now = /* @__PURE__ */ new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - base) / 864e5);
+}
+function scheduleBucketOf(item) {
+  if (!item) return "upcoming";
+  const start2 = scheduleDiff(item.date);
+  if (start2 === null) return "upcoming";
+  const end = item.endDate ? scheduleDiff(item.endDate) : start2;
+  const last = end === null ? start2 : Math.max(start2, end);
+  if (last < 0) return "past";
+  if (start2 <= 0) return "today";
+  if (start2 === 1) return "tomorrow";
+  return "upcoming";
+}
+function scheduleDayBadge(item) {
+  const bucket = scheduleBucketOf(item);
+  const diff = scheduleDiff(item.date);
+  if (bucket === "today") return { text: diff === 0 ? "\uC624\uB298 \xB7 D-DAY" : "\uC9C4\uD589 \uC911", tone: "dday" };
+  if (bucket === "tomorrow") return { text: "\uB0B4\uC77C \xB7 D-1", tone: "d1" };
+  if (bucket === "past") return { text: "\uC9C0\uB09C \uC77C\uC815", tone: "past" };
+  return { text: diff === null ? "" : `D-${diff}`, tone: "soon" };
+}
+function scheduleDateText(dateText) {
+  const parts = String(dateText || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n) || n <= 0)) return String(dateText || "");
+  const [year, month, day] = parts;
+  const date = new Date(year, month - 1, day);
+  const weekday = "\uC77C\uC6D4\uD654\uC218\uBAA9\uAE08\uD1A0"[date.getDay()];
+  const thisYear = (/* @__PURE__ */ new Date()).getFullYear();
+  return `${year === thisYear ? "" : `${year}\uB144 `}${month}\uC6D4 ${day}\uC77C (${weekday})`;
+}
+function scheduleSort(a, b) {
+  const left = `${a?.date || ""} ${a?.time || "99:99"}`;
+  const right = `${b?.date || ""} ${b?.time || "99:99"}`;
+  if (left !== right) return left < right ? -1 : 1;
+  return String(a?.title || "").localeCompare(String(b?.title || ""));
+}
+async function openKidsSchedules() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    alert("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD574\uC694.");
+    return;
+  }
+  const key = KIDS_SCHEDULE_KEY;
+  const { data, error } = await supabase.from("family_data").select("value").eq("family_id", currentFamilyId).eq("key", key).maybeSingle();
+  if (error) {
+    alert("\uC560\uB4E4\uC77C\uC815\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error.message);
+    return;
+  }
+  let store2 = data?.value && typeof data.value === "object" ? data.value : {};
+  let items = (Array.isArray(store2.items) ? store2.items : []).filter((item) => item && item.title);
+  let filter = "\uC804\uCCB4";
+  let showPast = false;
+  let editingId = null;
+  let pickedKid = "\uC804\uCCB4";
+  async function persist(next) {
+    if (!currentFamilyId) {
+      alert("\uAC00\uC871 \uACF5\uAC04\uC744 \uD655\uC778\uD560 \uC218 \uC5C6\uC5B4\uC694.");
+      return false;
+    }
+    const { error: error2 } = await supabase.from("family_data").upsert({
+      user_id: user.id,
+      family_id: currentFamilyId,
+      key,
+      value: { ...store2, items: next },
+      updated_at: (/* @__PURE__ */ new Date()).toISOString()
+    }, { onConflict: "family_id,key" });
+    if (error2) {
+      alert("\uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error2.message);
+      return false;
+    }
+    store2 = { ...store2, items: next };
+    items = next;
+    return true;
+  }
+  const matchesFilter = (item) => filter === "\uC804\uCCB4" || item.child === filter || item.child === "\uC804\uCCB4" || !item.child;
+  function cardHtml(item) {
+    const bucket = scheduleBucketOf(item);
+    const badge = scheduleDayBadge(item);
+    const kid = KIDS_CHOICES.includes(item.child) ? item.child : "\uC804\uCCB4";
+    const when = [scheduleDateText(item.date)];
+    if (item.endDate && item.endDate !== item.date) when.push(`~ ${scheduleDateText(item.endDate)}`);
+    if (item.time) when.push(item.time);
+    return `
+      <article class="sched-card${bucket === "today" ? " is-today" : ""}${bucket === "tomorrow" ? " is-tomorrow" : ""}${item.done ? " is-done" : ""}">
+        <button type="button" class="sched-check${item.done ? " on" : ""}" data-sched-check="${esc(item.id)}"
+          aria-label="${item.done ? "\uC644\uB8CC \uCDE8\uC18C" : "\uC644\uB8CC"}" aria-pressed="${item.done ? "true" : "false"}">\u2713</button>
+        <div class="sched-main">
+          <div class="sched-tags">
+            <span class="sched-kid${kid === "\uC804\uCCB4" ? " all" : ""}">${kid === "\uC804\uCCB4" ? "\u{1F9D2} \uC804\uCCB4" : esc(kid)}</span>
+            ${badge.text ? `<span class="sched-day ${badge.tone}">${esc(badge.text)}</span>` : ""}
+          </div>
+          <p class="sched-title">${esc(item.title)}</p>
+          <p class="sched-when">${esc(when.join(" \xB7 "))}</p>
+          ${item.memo ? `<p class="sched-memo">${esc(item.memo)}</p>` : ""}
+        </div>
+        <div class="sched-acts">
+          <button type="button" class="sched-btn" data-sched-edit="${esc(item.id)}" aria-label="\uC218\uC815">\u270F\uFE0F</button>
+          <button type="button" class="sched-btn" data-sched-del="${esc(item.id)}" aria-label="\uC0AD\uC81C">\u{1F5D1}\uFE0F</button>
+        </div>
+      </article>`;
+  }
+  function setKid(kid) {
+    pickedKid = KIDS_CHOICES.includes(kid) ? kid : "\uC804\uCCB4";
+    document.querySelectorAll("#schedKids [data-sched-kid]").forEach((button) => {
+      const on = button.dataset.schedKid === pickedKid;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function openForm(item = null) {
+    editingId = item?.id || null;
+    const title = document.querySelector("#schedFormTitle");
+    if (title) title.textContent = item ? "\uC77C\uC815 \uC218\uC815" : "\uC77C\uC815 \uCD94\uAC00";
+    const fields = {
+      "#schedDate": item?.date || dateKey(),
+      "#schedEnd": item?.endDate || "",
+      "#schedTime": item?.time || "",
+      "#schedTitle": item?.title || "",
+      "#schedMemo": item?.memo || ""
+    };
+    Object.entries(fields).forEach(([selector, value]) => {
+      const field = document.querySelector(selector);
+      if (field) field.value = value;
+    });
+    setKid(item?.child || "\uC804\uCCB4");
+    const modal = document.querySelector("#schedModal");
+    if (modal) modal.hidden = false;
+    document.querySelector("#schedTitle")?.focus();
+  }
+  function closeForm() {
+    editingId = null;
+    const modal = document.querySelector("#schedModal");
+    if (modal) modal.hidden = true;
+  }
+  function render() {
+    const all = items.filter(matchesFilter).slice().sort(scheduleSort);
+    const buckets = { today: [], tomorrow: [], upcoming: [], past: [] };
+    all.forEach((item) => buckets[scheduleBucketOf(item)].push(item));
+    buckets.past = buckets.past.slice().reverse();
+    const countOf = (child) => items.filter(
+      (item) => child === "\uC804\uCCB4" ? true : item.child === child || item.child === "\uC804\uCCB4" || !item.child
+    ).length;
+    const chip = (child) => `
+      <button type="button" class="sched-filter-btn${filter === child ? " on" : ""}" data-sched-filter="${esc(child)}"
+        aria-pressed="${filter === child ? "true" : "false"}">
+        ${child === "\uC804\uCCB4" ? "\uC804\uCCB4" : esc(child)} <small>${countOf(child)}</small>
+      </button>`;
+    const group = (title, list) => list.length ? `
+      <section class="sched-group">
+        <h3 class="sched-group-title">${title} <span>${list.length}</span></h3>
+        ${list.map(cardHtml).join("")}
+      </section>` : "";
+    const emptyBox = items.length ? `<div class="sched-empty">${filter === "\uC804\uCCB4" ? "" : esc(filter) + " "}\uC77C\uC815\uC774 \uC544\uC9C1 \uC5C6\uC5B4\uC694.<br>\uB2E4\uB978 \uC544\uC774\uB97C \uACE8\uB77C \uBCF4\uAC70\uB098 <b>+ \uC77C\uC815 \uCD94\uAC00</b>\uB85C \uB2F4\uC544 \uB458 \uC218 \uC788\uC5B4\uC694.</div>` : `<div class="sched-empty">\uC544\uC9C1 \uB2F4\uC544 \uB454 \uC560\uB4E4\uC77C\uC815\uC774 \uC5C6\uC5B4\uC694.<br><b>+ \uC77C\uC815 \uCD94\uAC00</b>\uB85C \uD0DC\uAD8C\uB3C4\xB7\uC18C\uD48D\xB7\uBCD1\uC6D0 \uAC19\uC740 \uC77C\uC815\uC744 \uD558\uB098\uC529 \uBAA8\uC544 \uBD10\uC694 \u{1F4C5}</div>`;
+    app.innerHTML = `
+      <main class="shell" data-page="schedule-kids">
+        ${appHeader("house")}
+        <button class="back-button" id="schedBack">\u2190 \uD648\uC73C\uB85C</button>
+        ${subNav("house", "kids")}
+
+        <header class="page-header">
+          <div class="eyebrow">KIDS SCHEDULE</div>
+          <h1>\u{1F9D2} \uC560\uB4E4\uC77C\uC815</h1>
+          <p>\uC774\uB4E0\xB7\uAC00\uC628\xB7\uACA8\uC6B4\uC774 \uC77C\uC815\uC744 \uD55C\uACF3\uC5D0 \uBAA8\uC544\uC694. \uC624\uB298\xB7\uB0B4\uC77C \uC77C\uC815\uC740 \uC704\uC5D0 \uBA3C\uC800 \uBCF4\uC5EC\uC694.</p>
+        </header>
+
+        <section class="card sched-board">
+          <div class="sched-board-head">
+            <div>
+              <h2>\uC77C\uC815 \uBAA9\uB85D</h2>
+              <p class="hint">\uC624\uB298\xB7\uB0B4\uC77C <b>${buckets.today.length + buckets.tomorrow.length}\uAC74</b> \xB7 \uBCF4\uC774\uB294 \uC77C\uC815 ${all.length}\uAC74</p>
+            </div>
+          </div>
+
+          <div class="sched-filters" role="group" aria-label="\uC544\uC774\uBCC4 \uBCF4\uAE30">
+            ${KIDS_CHOICES.map(chip).join("")}
+          </div>
+
+          <button type="button" class="primary sched-add" id="schedAdd">+ \uC77C\uC815 \uCD94\uAC00</button>
+
+          ${group("\u2600\uFE0F \uC624\uB298", buckets.today)}
+          ${group("\u{1F324} \uB0B4\uC77C", buckets.tomorrow)}
+          ${group("\u{1F4C5} \uC55E\uC73C\uB85C", buckets.upcoming)}
+          ${all.length ? "" : emptyBox}
+
+          ${buckets.past.length ? `
+            <button type="button" class="sched-more" id="schedPastToggle" aria-expanded="${showPast ? "true" : "false"}">
+              ${showPast ? "\uC9C0\uB09C \uC77C\uC815 \uC811\uAE30 \u25B4" : `\uC9C0\uB09C \uC77C\uC815 ${buckets.past.length}\uAC74 \uBCF4\uAE30 \u25BE`}
+            </button>
+            ${showPast ? group("\u{1F5C2} \uC9C0\uB09C \uC77C\uC815", buckets.past) : ""}` : ""}
+        </section>
+      </main>
+
+      <div class="sched-modal" id="schedModal" hidden>
+        <div class="sched-modal-backdrop" data-sched-close></div>
+        <section class="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="schedFormTitle">
+          <div class="sched-sheet-head">
+            <h2 id="schedFormTitle">\uC77C\uC815 \uCD94\uAC00</h2>
+            <button type="button" class="sched-close" data-sched-close aria-label="\uB2EB\uAE30">\u2715</button>
+          </div>
+
+          <form id="schedForm">
+            <label>\uC544\uC774
+              <div class="sched-kidpick" id="schedKids" role="group" aria-label="\uC544\uC774 \uACE0\uB974\uAE30">
+                ${KIDS_CHOICES.map((child) => `
+                  <button type="button" class="sched-kidbtn${child === pickedKid ? " on" : ""}" data-sched-kid="${esc(child)}"
+                    aria-pressed="${child === pickedKid ? "true" : "false"}">${child === "\uC804\uCCB4" ? "\u{1F9D2} \uC804\uCCB4" : esc(child)}</button>`).join("")}
+              </div>
+            </label>
+            <div class="sched-form-row">
+              <label>\uB0A0\uC9DC <input type="date" id="schedDate" required></label>
+              <label>\uB9C8\uC9C0\uB9C9 \uB0A0 <input type="date" id="schedEnd"></label>
+            </div>
+            <div class="sched-form-row">
+              <label>\uC2DC\uAC04 <input type="time" id="schedTime"></label>
+              <label>\uC77C\uC815 <input id="schedTitle" placeholder="\uC608: \uC774\uB4E0 \uD0DC\uAD8C\uB3C4" required></label>
+            </div>
+            <label>\uBA54\uBAA8 <textarea id="schedMemo" rows="2" placeholder="\uC900\uBE44\uBB3C\xB7\uC7A5\uC18C\xB7\uB370\uB9AC\uB7EC \uAC08 \uC2DC\uAC04 \uAC19\uC740 \uAC83\uB3C4 \uC801\uC5B4 \uB458 \uC218 \uC788\uC5B4\uC694."></textarea></label>
+            <div class="sched-form-actions">
+              <button type="button" class="soft-button" data-sched-close>\uCDE8\uC18C</button>
+              <button type="submit" class="primary" id="schedSave">\uC800\uC7A5</button>
+            </div>
+          </form>
+        </section>
+      </div>`;
+    document.querySelector("#schedBack").onclick = renderHome;
+    document.querySelectorAll("[data-sched-filter]").forEach((button) => {
+      button.onclick = () => {
+        filter = button.dataset.schedFilter;
+        render();
+      };
+    });
+    document.querySelector("#schedAdd").onclick = () => openForm(null);
+    const pastToggle = document.querySelector("#schedPastToggle");
+    if (pastToggle) pastToggle.onclick = () => {
+      showPast = !showPast;
+      render();
+    };
+    document.querySelectorAll("[data-sched-check]").forEach((button) => {
+      button.onclick = async () => {
+        const id = button.dataset.schedCheck;
+        if (!items.some((item) => item.id === id)) return;
+        button.disabled = true;
+        const next = items.map((item) => item.id === id ? { ...item, done: !item.done } : item);
+        if (await persist(next)) render();
+        else button.disabled = false;
+      };
+    });
+    document.querySelectorAll("[data-sched-edit]").forEach((button) => {
+      button.onclick = () => {
+        const item = items.find((entry) => entry.id === button.dataset.schedEdit);
+        if (item) openForm(item);
+      };
+    });
+    document.querySelectorAll("[data-sched-del]").forEach((button) => {
+      button.onclick = async () => {
+        const id = button.dataset.schedDel;
+        if (!confirm("\uC774 \uC77C\uC815\uC744 \uC9C0\uC6B8\uAE4C\uC694?")) return;
+        button.disabled = true;
+        if (await persist(items.filter((item) => item.id !== id))) render();
+        else button.disabled = false;
+      };
+    });
+    document.querySelectorAll("[data-sched-close]").forEach((element) => {
+      element.onclick = closeForm;
+    });
+    document.querySelector("#schedKids").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-sched-kid]");
+      if (button) setKid(button.dataset.schedKid);
+    });
+    document.querySelector("#schedForm").onsubmit = async (event) => {
+      event.preventDefault();
+      const date = document.querySelector("#schedDate").value;
+      const endDate = document.querySelector("#schedEnd").value;
+      const time = document.querySelector("#schedTime").value;
+      const title = document.querySelector("#schedTitle").value.trim();
+      const memo = document.querySelector("#schedMemo").value.trim();
+      if (!date) {
+        document.querySelector("#schedDate").focus();
+        return;
+      }
+      if (!title) {
+        document.querySelector("#schedTitle").focus();
+        return;
+      }
+      if (endDate && endDate < date) {
+        alert("\uB9C8\uC9C0\uB9C9 \uB0A0\uC740 \uC2DC\uC791\uC77C\uBCF4\uB2E4 \uB4A4\uB85C \uACE8\uB77C \uC8FC\uC138\uC694.");
+        return;
+      }
+      const saveButton = document.querySelector("#schedSave");
+      if (saveButton.disabled) return;
+      saveButton.disabled = true;
+      const before = editingId ? items.find((item) => item.id === editingId) : null;
+      const record = {
+        id: before?.id || `kid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date,
+        endDate: endDate || void 0,
+        time: time || void 0,
+        child: pickedKid,
+        title,
+        memo: memo || void 0,
+        done: before ? !!before.done : false,
+        createdAt: before?.createdAt || (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const next = before ? items.map((item) => item.id === before.id ? record : item) : [...items, record];
+      const ok = await persist(next);
+      if (saveButton.isConnected) saveButton.disabled = false;
+      if (!ok) return;
+      closeForm();
+      render();
+    };
   }
   render();
 }

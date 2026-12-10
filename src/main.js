@@ -28,17 +28,18 @@ const navItems = [
   { key: "kitchen", icon: "🧊", label: "냉장고·장", sub: "냉장실 · 냉동실 · 장보기" },
   { key: "savings", icon: "🔥", label: "알뜰", sub: "쿠폰 · 마트행사 · 핫딜" },
   { key: "money", icon: "💰", label: "돈관리", sub: "가계부 · 카드" },
-  { key: "house", icon: "🧹", label: "집안일", sub: "우리 집 할 일" }
+  { key: "house", icon: "📅", label: "일정", sub: "집안일 · 애들일정" }
 ];
 
 // 탭 안에서 마지막으로 보던 하위 화면을 기억해 둔다.
-const tabSubs = { kitchen: "fridge", savings: "coupons", money: "budget" };
+const tabSubs = { kitchen: "fridge", savings: "coupons", money: "budget", house: "household" };
 
 // 하위 화면 칩 (이모지, 이름)
 const subNavItems = {
   kitchen: [["fridge", "🧊", "냉장실"], ["freezer", "❄️", "냉동실"], ["shopping", "🛒", "장보기"]],
   savings: [["coupons", "🎫", "쿠폰함"], ["events", "🏪", "마트행사"], ["deals", "🔥", "핫딜기록"]],
-  money: [["budget", "💰", "가계부"], ["cards", "💳", "카드"]]
+  money: [["budget", "💰", "가계부"], ["cards", "💳", "카드"]],
+  house: [["household", "🧹", "집안일"], ["kids", "🧒", "애들일정"]]
 };
 
 function navItem(key) {
@@ -316,6 +317,7 @@ async function renderHome() {
         <div class="today-grid" id="today-grid">
           <div class="today-loading">오늘 것들을 모으는 중…</div>
         </div>
+        <p class="today-note" id="today-note"></p>
       </section>
 
       <section class="card home-memo">
@@ -507,11 +509,12 @@ async function loadHomeToday() {
 
   const pick = result => (result && result.ok ? result.value : null);
 
-  const [shoppingRes, couponsRes, houseRes, familyMealRes] = await Promise.all([
+  const [shoppingRes, couponsRes, houseRes, familyMealRes, kidsRes] = await Promise.all([
     readSection("shopping-fridge"),
     readSection(COUPON_KEY),
     readSection("household-management"),
-    readSection(`meal-calendar-family-${month}`)
+    readSection(`meal-calendar-family-${month}`),
+    readSection(KIDS_SCHEDULE_KEY)
   ]);
   if (!grid.isConnected) return;
 
@@ -531,6 +534,12 @@ async function loadHomeToday() {
   }).length;
 
   const tasks = (pick(houseRes)?.tasks || []).filter(task => !task.done).length;
+
+  // 애들일정: 오늘·내일 것을 홈에서 한눈에 보여 준다.
+  const kidsOpen = (pick(kidsRes)?.items || []).filter(item => item && item.title && !item.done);
+  const kidsToday = kidsOpen.filter(item => scheduleBucketOf(item) === "today");
+  const kidsTomorrow = kidsOpen.filter(item => scheduleBucketOf(item) === "tomorrow");
+  const kidsSoon = kidsToday.length + kidsTomorrow.length;
 
   let meal = pick(familyMealRes)?.records?.[today] || null;
   if (!meal || (!meal.breakfast && !meal.lunch && !meal.dinner)) {
@@ -574,9 +583,26 @@ async function loadHomeToday() {
     stat("kitchen", "shopping", "🛒", `${shoppingOpen}개`, "장볼 것"),
     stat("kitchen", "fridge", "🧊", `냉장 ${fridgeCount} · 냉동 ${freezerCount}`, "냉장실 · 냉동실"),
     stat("savings", "coupons", "🎫", `${coupons.length}장${soonCoupons ? ` · ${soonCoupons}장 임박` : ""}`, "쓸 수 있는 쿠폰"),
-    stat("house", "", "🧹", `${tasks}개`, "집안일 남음"),
+    stat("house", "kids", "📅", kidsSoon ? `${kidsSoon}개` : "없어요", "오늘·내일 애들일정"),
     stat("money", "budget", "💰", budgetLeft === null ? "가계부에서" : budgetWon(budgetLeft), "이번 달 남은 예산")
   ].join("");
+
+  // 오늘·내일 애들일정 제목과 남은 집안일을 한 줄로 덧붙인다.
+  const note = document.querySelector("#today-note");
+  if (note) {
+    const lines = [];
+    const soonList = [...kidsToday, ...kidsTomorrow];
+    if (soonList.length) {
+      const shown = soonList.slice(0, 3).map(item => {
+        const when = scheduleBucketOf(item) === "today" ? "오늘" : "내일";
+        return `${when} ${item.child && item.child !== "전체" ? item.child + " " : ""}${item.title}`;
+      });
+      lines.push(`📅 ${shown.join(" · ")}${soonList.length > shown.length ? ` 외 ${soonList.length - shown.length}건` : ""}`);
+    }
+    if (tasks) lines.push(`🧹 집안일 ${tasks}개 남음`);
+    note.textContent = lines.join("　");
+    note.hidden = lines.length === 0;
+  }
 }
 
 // 6개 큰 탭으로 이동한다. sub를 주면 그 탭의 하위 화면을 연다.
@@ -586,8 +612,14 @@ async function openTab(key, sub) {
   if (key === "kitchen") return openShoppingFridge(sub || tabSubs.kitchen);
   if (key === "savings") return openSavings(sub || tabSubs.savings);
   if (key === "money") return openMoney(sub || tabSubs.money);
-  if (key === "house") return openHouseholdManagement();
+  if (key === "house") return openSchedule(sub || tabSubs.house);
   return renderHome();
+}
+
+// 📅 일정 탭은 🧹 집안일 · 🧒 애들일정 두 화면을 가진다.
+function openSchedule(sub) {
+  tabSubs.house = sub === "kids" ? "kids" : "household";
+  return tabSubs.house === "kids" ? openKidsSchedules() : openHouseholdManagement();
 }
 
 function openSavings(sub) {
@@ -610,7 +642,7 @@ const LEGACY_SECTIONS = {
   "핫딜정리": ["savings", "deals"],
   "카드/멤버십": ["money", "cards"],
   "가계부": ["money", "budget"],
-  "집안 관리": ["house"]
+  "집안 관리": ["house", "household"]
 };
 
 async function openSection(title) {
@@ -2124,13 +2156,14 @@ async function openHouseholdManagement() {
 
   function render() {
     app.innerHTML = `
-      <main class="shell">
+      <main class="shell" data-page="schedule">
         ${appHeader("house")}
         <button class="back-button" id="houseBack">← 홈으로</button>
+        ${subNav("house", "household")}
 
         <header class="page-header">
           <div class="eyebrow">OUR FAMILY HOME</div>
-          <h1>🧹 우리집 집안일</h1>
+          <h1>🧹 집안일</h1>
           <p>오늘 할 일을 하나씩 정리해 봐요.</p>
         </header>
 
@@ -2219,6 +2252,387 @@ async function openHouseholdManagement() {
 }
 
 
+
+// ===== 📅 일정 · 🧒 애들일정 =====
+// family_data의 "kids-schedules" 키에 { items: [...] }로 저장한다(웹·미니앱 공통).
+// 항목: { id, date("YYYY-MM-DD"), endDate?, time?, child("전체"|"이든"|"가온"|"겨운"), title, memo?, done?, createdAt }
+const KIDS_SCHEDULE_KEY = "kids-schedules";
+const KIDS_CHOICES = ["전체", "이든", "가온", "겨운"];
+
+// 오늘 기준 남은 날 (오늘 0, 내일 1, 지난 날 음수). 날짜가 이상하면 null.
+function scheduleDiff(dateText) {
+  const parts = String(dateText || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(n => !Number.isFinite(n) || n <= 0)) return null;
+  const [year, month, day] = parts;
+  const target = new Date(year, month - 1, day);
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - base) / 86400000);
+}
+
+// 오늘 / 내일 / 앞으로 / 지난 일정. 여러 날 일정이 오늘을 지나고 있으면 오늘로 본다.
+function scheduleBucketOf(item) {
+  if (!item) return "upcoming";
+  const start = scheduleDiff(item.date);
+  if (start === null) return "upcoming";
+  const end = item.endDate ? scheduleDiff(item.endDate) : start;
+  const last = end === null ? start : Math.max(start, end);
+  if (last < 0) return "past";
+  if (start <= 0) return "today";
+  if (start === 1) return "tomorrow";
+  return "upcoming";
+}
+
+function scheduleDayBadge(item) {
+  const bucket = scheduleBucketOf(item);
+  const diff = scheduleDiff(item.date);
+  if (bucket === "today") return { text: diff === 0 ? "오늘 · D-DAY" : "진행 중", tone: "dday" };
+  if (bucket === "tomorrow") return { text: "내일 · D-1", tone: "d1" };
+  if (bucket === "past") return { text: "지난 일정", tone: "past" };
+  return { text: diff === null ? "" : `D-${diff}`, tone: "soon" };
+}
+
+function scheduleDateText(dateText) {
+  const parts = String(dateText || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(n => !Number.isFinite(n) || n <= 0)) return String(dateText || "");
+  const [year, month, day] = parts;
+  const date = new Date(year, month - 1, day);
+  const weekday = "일월화수목금토"[date.getDay()];
+  const thisYear = new Date().getFullYear();
+  return `${year === thisYear ? "" : `${year}년 `}${month}월 ${day}일 (${weekday})`;
+}
+
+function scheduleSort(a, b) {
+  const left = `${a?.date || ""} ${a?.time || "99:99"}`;
+  const right = `${b?.date || ""} ${b?.time || "99:99"}`;
+  if (left !== right) return left < right ? -1 : 1;
+  return String(a?.title || "").localeCompare(String(b?.title || ""));
+}
+
+async function openKidsSchedules() {
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    alert("로그인이 필요해요.");
+    return;
+  }
+
+  const key = KIDS_SCHEDULE_KEY;
+  const { data, error } = await supabase
+    .from("family_data")
+    .select("value")
+    .eq("family_id", currentFamilyId)
+    .eq("key", key)
+    .maybeSingle();
+
+  if (error) {
+    alert("애들일정을 불러오지 못했어요: " + error.message);
+    return;
+  }
+
+  let store = data?.value && typeof data.value === "object" ? data.value : {};
+  let items = (Array.isArray(store.items) ? store.items : []).filter(item => item && item.title);
+  let filter = "전체";
+  let showPast = false;
+  let editingId = null;
+  let pickedKid = "전체";
+
+  async function persist(next) {
+    if (!currentFamilyId) {
+      alert("가족 공간을 확인할 수 없어요.");
+      return false;
+    }
+
+    const { error } = await supabase
+      .from("family_data")
+      .upsert({
+        user_id: user.id,
+        family_id: currentFamilyId,
+        key,
+        value: { ...store, items: next },
+        updated_at: new Date().toISOString()
+      }, { onConflict: "family_id,key" });
+
+    if (error) {
+      alert("저장하지 못했어요: " + error.message);
+      return false;
+    }
+
+    store = { ...store, items: next };
+    items = next;
+    return true;
+  }
+
+  // "전체" 일정은 아이를 가리지 않고 모두에게 보이는 일정이라 어느 필터에서도 함께 보여 준다.
+  const matchesFilter = item => filter === "전체" || item.child === filter || item.child === "전체" || !item.child;
+
+  function cardHtml(item) {
+    const bucket = scheduleBucketOf(item);
+    const badge = scheduleDayBadge(item);
+    const kid = KIDS_CHOICES.includes(item.child) ? item.child : "전체";
+    const when = [scheduleDateText(item.date)];
+    if (item.endDate && item.endDate !== item.date) when.push(`~ ${scheduleDateText(item.endDate)}`);
+    if (item.time) when.push(item.time);
+
+    return `
+      <article class="sched-card${bucket === "today" ? " is-today" : ""}${bucket === "tomorrow" ? " is-tomorrow" : ""}${item.done ? " is-done" : ""}">
+        <button type="button" class="sched-check${item.done ? " on" : ""}" data-sched-check="${esc(item.id)}"
+          aria-label="${item.done ? "완료 취소" : "완료"}" aria-pressed="${item.done ? "true" : "false"}">✓</button>
+        <div class="sched-main">
+          <div class="sched-tags">
+            <span class="sched-kid${kid === "전체" ? " all" : ""}">${kid === "전체" ? "🧒 전체" : esc(kid)}</span>
+            ${badge.text ? `<span class="sched-day ${badge.tone}">${esc(badge.text)}</span>` : ""}
+          </div>
+          <p class="sched-title">${esc(item.title)}</p>
+          <p class="sched-when">${esc(when.join(" · "))}</p>
+          ${item.memo ? `<p class="sched-memo">${esc(item.memo)}</p>` : ""}
+        </div>
+        <div class="sched-acts">
+          <button type="button" class="sched-btn" data-sched-edit="${esc(item.id)}" aria-label="수정">✏️</button>
+          <button type="button" class="sched-btn" data-sched-del="${esc(item.id)}" aria-label="삭제">🗑️</button>
+        </div>
+      </article>`;
+  }
+
+  function setKid(kid) {
+    pickedKid = KIDS_CHOICES.includes(kid) ? kid : "전체";
+    document.querySelectorAll("#schedKids [data-sched-kid]").forEach(button => {
+      const on = button.dataset.schedKid === pickedKid;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function openForm(item = null) {
+    editingId = item?.id || null;
+    const title = document.querySelector("#schedFormTitle");
+    if (title) title.textContent = item ? "일정 수정" : "일정 추가";
+    const fields = {
+      "#schedDate": item?.date || dateKey(),
+      "#schedEnd": item?.endDate || "",
+      "#schedTime": item?.time || "",
+      "#schedTitle": item?.title || "",
+      "#schedMemo": item?.memo || ""
+    };
+    Object.entries(fields).forEach(([selector, value]) => {
+      const field = document.querySelector(selector);
+      if (field) field.value = value;
+    });
+    setKid(item?.child || "전체");
+    const modal = document.querySelector("#schedModal");
+    if (modal) modal.hidden = false;
+    document.querySelector("#schedTitle")?.focus();
+  }
+
+  function closeForm() {
+    editingId = null;
+    const modal = document.querySelector("#schedModal");
+    if (modal) modal.hidden = true;
+  }
+
+  function render() {
+    const all = items.filter(matchesFilter).slice().sort(scheduleSort);
+    const buckets = { today: [], tomorrow: [], upcoming: [], past: [] };
+    all.forEach(item => buckets[scheduleBucketOf(item)].push(item));
+    buckets.past = buckets.past.slice().reverse(); // 최근 지난 일정이 위로
+
+    const countOf = child => items.filter(item =>
+      child === "전체" ? true : item.child === child || item.child === "전체" || !item.child
+    ).length;
+
+    const chip = child => `
+      <button type="button" class="sched-filter-btn${filter === child ? " on" : ""}" data-sched-filter="${esc(child)}"
+        aria-pressed="${filter === child ? "true" : "false"}">
+        ${child === "전체" ? "전체" : esc(child)} <small>${countOf(child)}</small>
+      </button>`;
+
+    const group = (title, list) => list.length ? `
+      <section class="sched-group">
+        <h3 class="sched-group-title">${title} <span>${list.length}</span></h3>
+        ${list.map(cardHtml).join("")}
+      </section>` : "";
+
+    const emptyBox = items.length
+      ? `<div class="sched-empty">${filter === "전체" ? "" : esc(filter) + " "}일정이 아직 없어요.<br>다른 아이를 골라 보거나 <b>+ 일정 추가</b>로 담아 둘 수 있어요.</div>`
+      : `<div class="sched-empty">아직 담아 둔 애들일정이 없어요.<br><b>+ 일정 추가</b>로 태권도·소풍·병원 같은 일정을 하나씩 모아 봐요 📅</div>`;
+
+    app.innerHTML = `
+      <main class="shell" data-page="schedule-kids">
+        ${appHeader("house")}
+        <button class="back-button" id="schedBack">← 홈으로</button>
+        ${subNav("house", "kids")}
+
+        <header class="page-header">
+          <div class="eyebrow">KIDS SCHEDULE</div>
+          <h1>🧒 애들일정</h1>
+          <p>이든·가온·겨운이 일정을 한곳에 모아요. 오늘·내일 일정은 위에 먼저 보여요.</p>
+        </header>
+
+        <section class="card sched-board">
+          <div class="sched-board-head">
+            <div>
+              <h2>일정 목록</h2>
+              <p class="hint">오늘·내일 <b>${buckets.today.length + buckets.tomorrow.length}건</b> · 보이는 일정 ${all.length}건</p>
+            </div>
+          </div>
+
+          <div class="sched-filters" role="group" aria-label="아이별 보기">
+            ${KIDS_CHOICES.map(chip).join("")}
+          </div>
+
+          <button type="button" class="primary sched-add" id="schedAdd">+ 일정 추가</button>
+
+          ${group("☀️ 오늘", buckets.today)}
+          ${group("🌤 내일", buckets.tomorrow)}
+          ${group("📅 앞으로", buckets.upcoming)}
+          ${all.length ? "" : emptyBox}
+
+          ${buckets.past.length ? `
+            <button type="button" class="sched-more" id="schedPastToggle" aria-expanded="${showPast ? "true" : "false"}">
+              ${showPast ? "지난 일정 접기 ▴" : `지난 일정 ${buckets.past.length}건 보기 ▾`}
+            </button>
+            ${showPast ? group("🗂 지난 일정", buckets.past) : ""}` : ""}
+        </section>
+      </main>
+
+      <div class="sched-modal" id="schedModal" hidden>
+        <div class="sched-modal-backdrop" data-sched-close></div>
+        <section class="sched-sheet" role="dialog" aria-modal="true" aria-labelledby="schedFormTitle">
+          <div class="sched-sheet-head">
+            <h2 id="schedFormTitle">일정 추가</h2>
+            <button type="button" class="sched-close" data-sched-close aria-label="닫기">✕</button>
+          </div>
+
+          <form id="schedForm">
+            <label>아이
+              <div class="sched-kidpick" id="schedKids" role="group" aria-label="아이 고르기">
+                ${KIDS_CHOICES.map(child => `
+                  <button type="button" class="sched-kidbtn${child === pickedKid ? " on" : ""}" data-sched-kid="${esc(child)}"
+                    aria-pressed="${child === pickedKid ? "true" : "false"}">${child === "전체" ? "🧒 전체" : esc(child)}</button>`).join("")}
+              </div>
+            </label>
+            <div class="sched-form-row">
+              <label>날짜 <input type="date" id="schedDate" required></label>
+              <label>마지막 날 <input type="date" id="schedEnd"></label>
+            </div>
+            <div class="sched-form-row">
+              <label>시간 <input type="time" id="schedTime"></label>
+              <label>일정 <input id="schedTitle" placeholder="예: 이든 태권도" required></label>
+            </div>
+            <label>메모 <textarea id="schedMemo" rows="2" placeholder="준비물·장소·데리러 갈 시간 같은 것도 적어 둘 수 있어요."></textarea></label>
+            <div class="sched-form-actions">
+              <button type="button" class="soft-button" data-sched-close>취소</button>
+              <button type="submit" class="primary" id="schedSave">저장</button>
+            </div>
+          </form>
+        </section>
+      </div>`;
+
+    document.querySelector("#schedBack").onclick = renderHome;
+
+    document.querySelectorAll("[data-sched-filter]").forEach(button => {
+      button.onclick = () => {
+        filter = button.dataset.schedFilter;
+        render();
+      };
+    });
+
+    document.querySelector("#schedAdd").onclick = () => openForm(null);
+
+    const pastToggle = document.querySelector("#schedPastToggle");
+    if (pastToggle) pastToggle.onclick = () => {
+      showPast = !showPast;
+      render();
+    };
+
+    document.querySelectorAll("[data-sched-check]").forEach(button => {
+      button.onclick = async () => {
+        const id = button.dataset.schedCheck;
+        if (!items.some(item => item.id === id)) return;
+        button.disabled = true;
+        const next = items.map(item => item.id === id ? { ...item, done: !item.done } : item);
+        if (await persist(next)) render();
+        else button.disabled = false;
+      };
+    });
+
+    document.querySelectorAll("[data-sched-edit]").forEach(button => {
+      button.onclick = () => {
+        const item = items.find(entry => entry.id === button.dataset.schedEdit);
+        if (item) openForm(item);
+      };
+    });
+
+    document.querySelectorAll("[data-sched-del]").forEach(button => {
+      button.onclick = async () => {
+        const id = button.dataset.schedDel;
+        if (!confirm("이 일정을 지울까요?")) return;
+        button.disabled = true;
+        if (await persist(items.filter(item => item.id !== id))) render();
+        else button.disabled = false;
+      };
+    });
+
+    document.querySelectorAll("[data-sched-close]").forEach(element => {
+      element.onclick = closeForm;
+    });
+
+    document.querySelector("#schedKids").addEventListener("click", event => {
+      const button = event.target.closest("[data-sched-kid]");
+      if (button) setKid(button.dataset.schedKid);
+    });
+
+    document.querySelector("#schedForm").onsubmit = async event => {
+      event.preventDefault();
+
+      const date = document.querySelector("#schedDate").value;
+      const endDate = document.querySelector("#schedEnd").value;
+      const time = document.querySelector("#schedTime").value;
+      const title = document.querySelector("#schedTitle").value.trim();
+      const memo = document.querySelector("#schedMemo").value.trim();
+
+      if (!date) {
+        document.querySelector("#schedDate").focus();
+        return;
+      }
+      if (!title) {
+        document.querySelector("#schedTitle").focus();
+        return;
+      }
+      if (endDate && endDate < date) {
+        alert("마지막 날은 시작일보다 뒤로 골라 주세요.");
+        return;
+      }
+
+      const saveButton = document.querySelector("#schedSave");
+      if (saveButton.disabled) return;
+      saveButton.disabled = true;
+
+      const before = editingId ? items.find(item => item.id === editingId) : null;
+      const record = {
+        id: before?.id || `kid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date,
+        endDate: endDate || undefined,
+        time: time || undefined,
+        child: pickedKid,
+        title,
+        memo: memo || undefined,
+        done: before ? !!before.done : false,
+        createdAt: before?.createdAt || new Date().toISOString()
+      };
+
+      const next = before ? items.map(item => item.id === before.id ? record : item) : [...items, record];
+      const ok = await persist(next);
+      if (saveButton.isConnected) saveButton.disabled = false;
+      if (!ok) return;
+
+      closeForm();
+      render();
+    };
+  }
+
+  render();
+}
 
 // ===== 가계부: 한 달 예산(1,897,090원) 기준 + 1~12월 월별 확인 =====
 // 2026-12-06 2027년 가용자금 21,325,081원을 12개월로 나눠 한 달 예산을 1,777,090원으로 잡았고,
