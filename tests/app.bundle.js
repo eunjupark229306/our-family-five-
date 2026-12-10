@@ -2063,18 +2063,18 @@ async function openHouseholdManagement() {
   }
   render();
 }
-var BUDGET_MONTHLY_FALLBACK = 1777090;
+var BUDGET_MONTHLY_FALLBACK = 1897090;
 var BUDGET_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 var BUDGET_CATEGORY_PLANS = [
   { label: "\uC2DD\uBE44\xB7\uC0DD\uD544\uD488", budget: 538757, cats: ["\uC2DD\uBE44\xB7\uC0DD\uD544\uD488"] },
-  { label: "\uC758\uB8CC\uBE44", budget: 1e5, cats: ["\uC758\uB8CC\uBE44"] },
-  { label: "\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", budget: 5e4, cats: ["\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", "\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488"] },
+  { label: "\uC758\uB8CC\uBE44", budget: 7e4, cats: ["\uC758\uB8CC\uBE44"] },
+  { label: "\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", budget: 3e4, cats: ["\uC7A5\uB09C\uAC10\xB7\uC900\uBE44\uBB3C", "\uC7A5\uB09C\uAC10\xB7\uC6A9\uD488"] },
   { label: "OTT\xB7\uAD6C\uB3C5\uB8CC", budget: 44e3, cats: ["OTT"] },
   { label: "\uBCF4\uD5D8\uB8CC", budget: 2e5, cats: ["\uBCF4\uD5D8\uB8CC"] },
   { label: "\uB300\uCD9C\uAE08", budget: 322e3, cats: ["\uB300\uCD9C\uAE08"] },
   { label: "\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4", budget: 27e4, cats: ["\uAD00\uB9AC\uBE44\xB7\uAC00\uC2A4"] },
   { label: "\uCCAD\uC57D", budget: 8e4, cats: ["\uCCAD\uC57D", "\uCCAD\uC57D\uC800\uCD95"] },
-  { label: "\uAD50\uC721\xB7\uBCF4\uC721", budget: 133333, cats: ["\uAD50\uC721\uBE44", "\uBCF4\uC721\uB8CC"] },
+  { label: "\uAD50\uC721\xB7\uBCF4\uC721", budget: 303333, cats: ["\uAD50\uC721\uBE44", "\uBCF4\uC721\uB8CC"] },
   { label: "\uD1B5\uC2E0\uBE44", budget: 39e3, cats: ["\uD1B5\uC2E0\uBE44"] }
 ];
 function budgetCatPlan(expenses) {

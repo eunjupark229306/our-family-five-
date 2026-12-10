@@ -168,7 +168,7 @@ assert(text().includes("GS25 50% 할인") && window.document.querySelector('[dat
 await click(window.document.querySelector('[data-nav="money"]'));
 await tick(60);
 assert(text().includes("가계부"), "돈관리 기본 화면은 가계부");
-assert(text().includes("1,777,090"), "한 달 예산 1,777,090원이 보인다");
+assert(text().includes("1,897,090"), "한 달 예산 1,897,090원이 보인다");
 await click(window.document.querySelector('[data-subtab="money"][data-sub="cards"]'));
 await tick(60);
 assert(window.document.querySelector('[data-page="cards"]') !== null, "카드 화면이 열린다");

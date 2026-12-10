@@ -59,7 +59,7 @@ budget.budget_settings.length = 0;
 budget.budget_settings.push({
   family_id: "preview-family",
   budget_year: YEAR,
-  monthly_budget: 1777090,
+  monthly_budget: 1897090,
   initial_balance: 0
 });
 
@@ -165,7 +165,7 @@ assert(
   "지출 내역 머리에 전체 건수·합계가 보인다"
 );
 assert(
-  page.includes((1777090 - totalExpense).toLocaleString("ko-KR") + "원"),
+  page.includes((1897090 - totalExpense).toLocaleString("ko-KR") + "원"),
   "남은 예산도 전체 지출 기준으로 계산된다"
 );
 

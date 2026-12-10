@@ -1,4 +1,4 @@
-// 정가네 가계부 jsdom 검증 — 한 달 예산(1,777,090원) 기준 + 1~12월 월별 보기 + 종목별 예산·잔액.
+// 정가네 가계부 jsdom 검증 — 한 달 예산(1,897,090원) 기준 + 1~12월 월별 보기 + 종목별 예산·잔액.
 import { JSDOM } from "jsdom";
 import { budget } from "./supabase-stub.js";
 
@@ -86,9 +86,9 @@ let page = text();
 assert(!errors.length, "오류 없이 가계부가 열린다" + (errors.length ? " — " + errors.join(" / ") : ""));
 assert(page.includes("정가네 가계부"), "가계부 화면 제목이 보인다");
 assert(page.includes("12월 한 달 예산"), "기본 선택이 이번 달(12월)이다");
-assert(page.includes("1,777,090원"), "한 달 예산 1,777,090원이 보인다");
+assert(page.includes("1,897,090원"), "한 달 예산 1,897,090원이 보인다");
 assert(page.includes("146,000원"), "12월 쓴 금액 합계가 보인다");
-assert(page.includes("1,631,090원"), "12월 남은 예산이 보인다");
+assert(page.includes("1,751,090원"), "12월 남은 예산이 보인다");
 assert(page.includes("15,000원"), "12월 들어온 수입이 보인다");
 assert(page.includes(`${YEAR}년 총 지출`), "올해 총 지출 줄이 보인다");
 assert(page.includes("668,000원"), "올해 총 지출 합계가 1~12월 전체와 맞는다");
@@ -101,8 +101,8 @@ assert(!page.includes("2,132,000"), "예전 월 예산(2,132,000원)이 남아 �
 assert(!page.includes("999,999"), "작년 지출은 올해 합계에 섞이지 않는다");
 
 assert(
-  budget.budget_settings[0].initial_balance === 0 && budget.budget_settings[0].monthly_budget === 1777090,
-  "남아 있던 1년 예산·초기잔액 값이 한 달 예산 1,777,090원·초기잔액 0으로 맞춰진다"
+  budget.budget_settings[0].initial_balance === 0 && budget.budget_settings[0].monthly_budget === 1897090,
+  "남아 있던 1년 예산·초기잔액 값이 한 달 예산 1,897,090원·초기잔액 0으로 맞춰진다"
 );
 
 // 항목별 지출: 지출이 없는 종목까지 예산·사용·남은 금액이 모두 보인다
@@ -112,10 +112,10 @@ assert(page.includes("12월 항목별 지출"), "12월 항목별 지출 카드�
 });
 assert(page.includes("종목 예산 합계"), "종목 예산 합계 줄이 보인다");
 assert(page.includes("538,757원"), "식비·생필품 예산 538,757원이 보인다");
-assert(page.includes("133,333원"), "교육·보육 예산 133,333원이 보인다");
+assert(page.includes("303,333원"), "교육·보육 예산 303,333원이 보인다");
 assert(page.includes("44,000원"), "OTT·구독료 예산 44,000원이 보인다");
 assert(page.includes("418,757원 남음"), "식비·생필품 남은 금액이 보인다");
-assert(page.includes("100,000원 남음"), "지출 0원인 의료비도 예산이 남은 것으로 보인다");
+assert(page.includes("70,000원 남음"), "지출 0원인 의료비도 예산이 남은 것으로 보인다");
 assert(page.includes("322,000원"), "대출금 예산 322,000원이 보인다");
 assert(page.includes("39,000원") && page.includes("13,000원 남음"), "통신비 예산 39,000원에서 26,000원을 써 13,000원 남음으로 보인다");
 
@@ -168,7 +168,7 @@ page = text();
 
 assert(page.includes("11월 한 달 예산"), "11월 버튼을 누르면 11월 예산 카드로 바뀐다");
 assert(page.includes("322,000원"), "11월 쓴 금액(322,000원)이 보인다");
-assert(page.includes("1,455,090원"), "11월 남은 예산이 보인다");
+assert(page.includes("1,575,090원"), "11월 남은 예산이 보인다");
 assert(page.includes("예산 밖 지출"), "예산에 없는 주거비는 예산 밖 지출로 보인다");
 assert(page.includes("아파트 대출"), "11월 지출 내역이 보인다");
 assert(!page.includes("마트 장보기"), "다른 달(12월) 지출은 보이지 않는다");
@@ -189,7 +189,7 @@ const saved = budget.budget_transactions.find(item => item.title === "이마트 
 assert(!!saved, "추가한 지출이 저장된다");
 assert(saved && saved.transaction_date === date(11, 20), "선택한 달(11월) 날짜로 저장된다");
 assert(page.includes("372,000원"), "11월 쓴 금액이 새 지출까지 더해 다시 계산된다");
-assert(page.includes("1,405,090원"), "11월 남은 예산도 새 지출만큼 줄어든다");
+assert(page.includes("1,525,090원"), "11월 남은 예산도 새 지출만큼 줄어든다");
 assert(page.includes("718,000원"), "올해 총 지출에도 새 지출이 반영된다");
 
 // ✏️ 연필: 이름·금액 고치기
@@ -220,7 +220,7 @@ assert(budget.budget_transactions.length === 9, "수정은 내역을 늘리지 �
 page = text();
 assert(page.includes("이마트 장보기(수정)"), "바뀐 이름이 목록에 보인다");
 assert(page.includes("382,000원"), "11월 쓴 금액이 고친 금액으로 다시 계산된다");
-assert(page.includes("1,395,090원"), "11월 남은 예산도 고친 금액으로 다시 계산된다");
+assert(page.includes("1,515,090원"), "11월 남은 예산도 고친 금액으로 다시 계산된다");
 assert(page.includes("728,000원"), "올해 총 지출도 같이 갱신된다");
 
 // ✏️ 연필: 수입 이름 고치기
@@ -259,7 +259,7 @@ assert(!page.includes("마트 장보기"), "삭제한 12월 지출이 목록에�
 assert(page.includes("12월 쓴 금액 26,000원"), "남은 12월 지출로 합계를 다시 계산한다");
 assert(page.includes("608,000원"), "삭제한 지출이 올해 총 지출에서도 빠진다");
 
-// 초과 지출: 의료비 150,000원을 넣으면 50,000원 초과 배지가 보인다
+// 초과 지출: 의료비 150,000원을 넣으면 80,000원 초과 배지가 보인다
 window.document.querySelector("#expenseCategory").value = "의료비";
 window.document.querySelector("#expenseTitle").value = "아이들 병원비";
 window.document.querySelector("#expenseAmount").value = "150000";
@@ -267,8 +267,8 @@ window.document.querySelector("#expenseDate").value = date(12, 5);
 window.document.querySelector("#expenseForm").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
 await tick(90);
 page = text();
-assert(page.includes("150,000원") && page.includes("100,000원"), "의료비 사용·예산 금액이 나란히 보인다");
-assert(page.includes("50,000원 초과"), "예산을 넘긴 종목은 초과 금액으로 표시된다");
+assert(page.includes("150,000원 / 70,000원"), "의료비 사용·예산 금액이 나란히 보인다");
+assert(page.includes("80,000원 초과"), "예산을 넘긴 종목은 초과 금액으로 표시된다");
 
 // ✏️ 들어올 수입(예정)도 연필로 고친다
 const pendingItem = [...window.document.querySelectorAll(".budget-item")]
@@ -296,23 +296,23 @@ budget.budget_settings.push({
 await preview.openSectionByName("가계부");
 await tick(80);
 page = text();
-assert(page.includes("1,777,090원"), "설정 행이 1,771,333원이어도 화면은 1,777,090원이다");
+assert(page.includes("1,897,090원"), "설정 행이 1,771,333원이어도 화면은 1,897,090원이다");
 assert(
-  budget.budget_settings[0].monthly_budget === 1777090,
-  "지난 값 1,771,333원이 1,777,090원으로 자동 보정된다"
+  budget.budget_settings[0].monthly_budget === 1897090,
+  "지난 값 1,771,333원이 1,897,090원으로 자동 보정된다"
 );
 
-// 설정 행이 없는 경우: 한 달 예산은 1,777,090원으로 보이고, 설정 행을 한 번 만들어 둔다
+// 설정 행이 없는 경우: 한 달 예산은 1,897,090원으로 보이고, 설정 행을 한 번 만들어 둔다
 budget.budget_settings.length = 0;
 await preview.openSectionByName("가계부");
 await tick(80);
 page = text();
-assert(page.includes("1,777,090원"), "설정 행이 없어도 한 달 예산은 1,777,090원으로 보인다");
+assert(page.includes("1,897,090원"), "설정 행이 없어도 한 달 예산은 1,897,090원으로 보인다");
 assert(
   budget.budget_settings.length === 1 &&
-  budget.budget_settings[0].monthly_budget === 1777090 &&
+  budget.budget_settings[0].monthly_budget === 1897090 &&
   budget.budget_settings[0].initial_balance === 0,
-  "설정 행을 한 달 예산 1,777,090원·초기잔액 0으로 만들어 둔다"
+  "설정 행을 한 달 예산 1,897,090원·초기잔액 0으로 만들어 둔다"
 );
 
 if (errors.length) {
