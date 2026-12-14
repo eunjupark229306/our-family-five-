@@ -2850,6 +2850,7 @@ async function openBudget(monthParam) {
               <option value="\uC758\uB8CC\uBE44">\uC758\uB8CC\uBE44</option>
               <option value="\uB300\uCD9C\uAE08">\uB300\uCD9C\uAE08</option>
               <option value="\uBE44\uC0C1\uAE08 \uC0AC\uC6A9">\uBE44\uC0C1\uAE08 \uC0AC\uC6A9</option>
+              <option value="\uAD6C\uB9E4\uD3C9">\uAD6C\uB9E4\uD3C9</option>
               <option value="\uAE30\uD0C0">\uAE30\uD0C0</option>
             </select>
 
