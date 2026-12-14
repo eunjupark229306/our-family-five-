@@ -137,6 +137,11 @@ assert(
   "'교육비'는 '보육료' 다음, '장난감·준비물' 앞에 놓인다"
 );
 assert(!expenseOptions.includes("어린이집 추가납부"), "지출 항목에서 '어린이집 추가납부'가 빠졌다");
+assert(expenseOptions.includes("구매평"), "지출 항목에 '구매평'이 있다");
+assert(
+  expenseOptions.indexOf("구매평") === expenseOptions.indexOf("비상금 사용") + 1,
+  "'구매평'은 '비상금 사용' 다음, '기타' 앞에 놓인다"
+);
 assert(expenseOptions.includes("보육료"), "'보육료'는 그대로 남아 있다");
 
 // 수입 카드를 누르면 입력 폼이 아니라 수익 목록으로 바로 보인다

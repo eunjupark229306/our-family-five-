@@ -3197,6 +3197,7 @@ async function openBudget(monthParam) {
               <option value="의료비">의료비</option>
               <option value="대출금">대출금</option>
               <option value="비상금 사용">비상금 사용</option>
+              <option value="구매평">구매평</option>
               <option value="기타">기타</option>
             </select>
 
