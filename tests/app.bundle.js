@@ -2490,6 +2490,107 @@ function budgetMonthEnd(year, month) {
 function budgetWon(value) {
   return `${Number(value || 0).toLocaleString("ko-KR")}\uC6D0`;
 }
+var BILLING_SETTLED_TAG = /\[정산완료\s*:\s*원금\s*([0-9,]+)\s*원\s*\|\s*할인\s*([0-9,]+)\s*원\]/;
+var BILLING_EXPECTED_TAG = /\[할인예상\s*:\s*([0-9,]+)\s*원\s*\|\s*실청구\s*([0-9,]+)\s*원\]/;
+var BILLING_LEGACY_PATTERNS = [
+  { kind: "discountThenNet", re: /([0-9,]+)\s*원\s*할인[,\s]+([0-9,]+)\s*원\s*청구/ },
+  { kind: "net", re: /청구\s*예상\s*([0-9,]+)\s*원/ },
+  { kind: "discount", re: /([0-9,]+)\s*원\s*할인\s*예상/ }
+];
+function billingNumber(text) {
+  return Number(String(text || "").replace(/[^0-9]/g, ""));
+}
+function parseBillingDiscount(amount, memo) {
+  const current = Number(amount || 0);
+  const text = String(memo || "");
+  if (!(current > 0) || !text) return null;
+  const settled = BILLING_SETTLED_TAG.exec(text);
+  if (settled) {
+    const orig = billingNumber(settled[1]);
+    const discount = billingNumber(settled[2]);
+    if (orig > 0 && discount > 0) {
+      return {
+        settled: true,
+        orig,
+        net: current,
+        discount,
+        matchStart: settled.index,
+        matchEnd: settled.index + settled[0].length,
+        matchText: settled[0]
+      };
+    }
+  }
+  const expected = BILLING_EXPECTED_TAG.exec(text);
+  if (expected) {
+    const discount = billingNumber(expected[1]);
+    const net = billingNumber(expected[2]);
+    if (discount > 0 && net > 0 && net < current) {
+      return {
+        settled: false,
+        orig: current,
+        net,
+        discount,
+        matchStart: expected.index,
+        matchEnd: expected.index + expected[0].length,
+        matchText: expected[0]
+      };
+    }
+  }
+  for (const pattern of BILLING_LEGACY_PATTERNS) {
+    const found = pattern.re.exec(text);
+    if (!found) continue;
+    let discount = 0;
+    let net = 0;
+    if (pattern.kind === "discountThenNet") {
+      discount = billingNumber(found[1]);
+      net = billingNumber(found[2]);
+    } else if (pattern.kind === "net") {
+      net = billingNumber(found[1]);
+      discount = current - net;
+    } else {
+      discount = billingNumber(found[1]);
+      net = current - discount;
+    }
+    if (discount > 0 && net > 0 && net < current && discount === current - net) {
+      return {
+        settled: false,
+        orig: current,
+        net,
+        discount,
+        matchStart: found.index,
+        matchEnd: found.index + found[0].length,
+        matchText: found[0]
+      };
+    }
+  }
+  return null;
+}
+function billingMatchRange(text, info) {
+  let start2 = info.matchStart;
+  let end = info.matchEnd;
+  if (start2 > 0 && text[start2 - 1] === "(" && text[end] === ")") {
+    start2 -= 1;
+    end += 1;
+  }
+  return { start: start2, end };
+}
+function billingTidy(text) {
+  return String(text).replace(/\s*·\s*·\s*/g, " \xB7 ").replace(/\(\s*\)/g, "").replace(/[ \t]{2,}/g, " ").replace(/^[\s·]+|[\s·]+$/g, "");
+}
+function billingMemoText(memo, info) {
+  const text = String(memo || "");
+  if (!info || typeof info.matchStart !== "number") return text;
+  const { start: start2, end } = billingMatchRange(text, info);
+  return billingTidy(text.slice(0, start2) + text.slice(end));
+}
+function billingMemoAfter(memo, info, toSettled) {
+  const text = String(memo || "");
+  const discount = Number(info.discount).toLocaleString("ko-KR");
+  const tag = toSettled ? `[\uC815\uC0B0\uC644\uB8CC: \uC6D0\uAE08 ${Number(info.orig).toLocaleString("ko-KR")}\uC6D0 | \uD560\uC778 ${discount}\uC6D0]` : `[\uD560\uC778\uC608\uC0C1: ${discount}\uC6D0 | \uC2E4\uCCAD\uAD6C ${Number(info.net).toLocaleString("ko-KR")}\uC6D0]`;
+  if (typeof info.matchStart !== "number") return billingTidy(text ? `${text} \xB7 ${tag}` : tag);
+  const { start: start2, end } = billingMatchRange(text, info);
+  return billingTidy(text.slice(0, start2) + tag + text.slice(end));
+}
 function budgetMonthBar(year, selectedMonth) {
   return `
     <div class="budget-months" role="tablist" aria-label="${year}\uB144 \uC6D4 \uC120\uD0DD">
@@ -2538,13 +2639,33 @@ function budgetPendingRow(item) {
       </div>
     </div>`;
 }
+function budgetBillingLine(item, billing) {
+  if (!billing) return "";
+  if (billing.settled) {
+    return `
+        <div class="budget-billing is-settled">
+          <span class="budget-billing-note">\uC6D0\uAE08 ${budgetWon(billing.orig)} \xB7 \uD560\uC778 -${budgetWon(billing.discount)}</span>
+          <button type="button" class="budget-settle is-settled" data-settle-expense="${esc(item.id)}"
+            aria-label="\uC815\uC0B0\uC744 \uD480\uACE0 \uC6D0\uB798 \uACB0\uC81C \uAE08\uC561\uC73C\uB85C \uB418\uB3CC\uB9AC\uAE30">\u2705 \uC815\uC0B0\uC644\uB8CC</button>
+        </div>`;
+  }
+  return `
+        <div class="budget-billing">
+          <span class="budget-billing-note">\uC608\uC0C1 \uC2E4\uCCAD\uAD6C ${budgetWon(billing.net)} \xB7 \uD560\uC778 -${budgetWon(billing.discount)}</span>
+          <button type="button" class="budget-settle" data-settle-expense="${esc(item.id)}"
+            aria-label="\uCE74\uB4DC\uC0AC\uC5D0\uC11C \uD655\uC778\uD55C \uC2E4\uCCAD\uAD6C \uAE08\uC561\uC73C\uB85C \uC815\uC0B0">\u2611\uFE0F \uC2E4\uCCAD\uAD6C \uC815\uC0B0</button>
+        </div>`;
+}
 function budgetItemRow(item) {
   const isIncome = item.type === "income";
+  const billing = isIncome ? null : parseBillingDiscount(item.amount, item.memo);
+  const memoText = billing ? billingMemoText(item.memo, billing) : item.memo || "";
   return `
     <div class="budget-item">
       <div class="budget-item-main">
         <strong>${esc(item.title)}</strong>
-        <p>${esc(item.category)} \xB7 ${esc(item.transaction_date)}${isIncome ? item.is_received ? " \xB7 \uC785\uAE08\uB428" : " \xB7 \uC608\uC815" : ""}${item.memo ? ` \xB7 ${esc(item.memo)}` : ""}</p>
+        <p>${esc(item.category)} \xB7 ${esc(item.transaction_date)}${isIncome ? item.is_received ? " \xB7 \uC785\uAE08\uB428" : " \xB7 \uC608\uC815" : ""}${memoText ? ` \xB7 ${esc(memoText)}` : ""}</p>
+        ${budgetBillingLine(item, billing)}
       </div>
       <div class="budget-item-side">
         <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
@@ -2913,6 +3034,29 @@ async function openBudget(monthParam) {
   });
   document.querySelectorAll("[data-delete-income]").forEach((button) => {
     button.onclick = () => deleteRow("income", button.dataset.deleteIncome);
+  });
+  document.querySelectorAll("[data-settle-expense]").forEach((button) => {
+    button.onclick = async () => {
+      const item = rows2.find((row) => String(row.id) === button.dataset.settleExpense);
+      if (!item) return;
+      const billing = parseBillingDiscount(item.amount, item.memo);
+      if (!billing) {
+        alert("\uCCAD\uAD6C\uD560\uC778 \uAE08\uC561\uC744 \uBA54\uBAA8\uC5D0\uC11C \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694. \uBA54\uBAA8\uB97C \uD655\uC778\uD574 \uC918.");
+        return;
+      }
+      const toSettled = !billing.settled;
+      const message = toSettled ? `\uC2E4\uCCAD\uAD6C \uAE08\uC561 ${budgetWon(billing.net)}\uC73C\uB85C \uC815\uC0B0\uD560\uAE4C? (\uC6D0\uAE08 ${budgetWon(billing.orig)}, \uD560\uC778 -${budgetWon(billing.discount)})` : `\uC6D0\uB798 \uACB0\uC81C \uAE08\uC561 ${budgetWon(billing.orig)}\uC73C\uB85C \uB418\uB3CC\uB9B4\uAE4C?`;
+      if (!confirm(message)) return;
+      const { error } = await supabase.from("budget_transactions").update({
+        amount: toSettled ? billing.net : billing.orig,
+        memo: billingMemoAfter(item.memo, billing, toSettled)
+      }).eq("id", item.id).eq("family_id", currentFamilyId).eq("type", "expense");
+      if (error) {
+        alert("\uC2E4\uCCAD\uAD6C \uC815\uC0B0\uC5D0 \uC2E4\uD328\uD588\uC5B4\uC694: " + error.message);
+        return;
+      }
+      openBudget(selectedMonth);
+    };
   });
   document.querySelectorAll("[data-receive-income]").forEach((button) => {
     button.onclick = async () => {

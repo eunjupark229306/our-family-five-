@@ -2736,6 +2736,142 @@ function budgetWon(value) {
   return `${Number(value || 0).toLocaleString("ko-KR")}원`;
 }
 
+// ===== 카드 청구할인 실청구 정산 =====
+// 지출 메모에 적어 둔 청구할인 예상 문구를 읽어, 카드사에서 확인한 실청구 금액으로
+// 버튼 한 번에 바꿀 수 있게 한다. 할인 문구가 없는 일반 지출은 예전과 똑같이 동작한다.
+//   · [할인예상: 2,069원 | 실청구 18,621원]   ← 새로 쓰는 표준 태그
+//   · 560원 할인, 5,040원 청구
+//   · 1,000원 할인 예상
+//   · 청구 예상 4,887원
+//   · [정산완료: 원금 20,690원 | 할인 2,069원]  ← 정산을 마친 뒤(이때 amount가 실청구액)
+const BILLING_SETTLED_TAG = /\[정산완료\s*:\s*원금\s*([0-9,]+)\s*원\s*\|\s*할인\s*([0-9,]+)\s*원\]/;
+const BILLING_EXPECTED_TAG = /\[할인예상\s*:\s*([0-9,]+)\s*원\s*\|\s*실청구\s*([0-9,]+)\s*원\]/;
+// (예전에 손으로 적어 둔 메모) — 앞의 두 가지가 먼저 맞는지 보고, 없을 때만 본다.
+const BILLING_LEGACY_PATTERNS = [
+  { kind: "discountThenNet", re: /([0-9,]+)\s*원\s*할인[,\s]+([0-9,]+)\s*원\s*청구/ },
+  { kind: "net", re: /청구\s*예상\s*([0-9,]+)\s*원/ },
+  { kind: "discount", re: /([0-9,]+)\s*원\s*할인\s*예상/ }
+];
+
+function billingNumber(text) {
+  return Number(String(text || "").replace(/[^0-9]/g, ""));
+}
+
+/**
+ * 지출 한 건의 메모에서 청구할인 정보를 읽는다.
+ * @returns {null | {settled:boolean, orig:number, net:number, discount:number,
+ *                   matchStart:number, matchEnd:number, matchText:string}}
+ *   settled=false면 amount가 원금, settled=true면 amount가 이미 실청구액이다.
+ */
+function parseBillingDiscount(amount, memo) {
+  const current = Number(amount || 0);
+  const text = String(memo || "");
+  if (!(current > 0) || !text) return null;
+
+  const settled = BILLING_SETTLED_TAG.exec(text);
+  if (settled) {
+    const orig = billingNumber(settled[1]);
+    const discount = billingNumber(settled[2]);
+    if (orig > 0 && discount > 0) {
+      return {
+        settled: true,
+        orig,
+        net: current,
+        discount,
+        matchStart: settled.index,
+        matchEnd: settled.index + settled[0].length,
+        matchText: settled[0]
+      };
+    }
+  }
+
+  const expected = BILLING_EXPECTED_TAG.exec(text);
+  if (expected) {
+    const discount = billingNumber(expected[1]);
+    const net = billingNumber(expected[2]);
+    if (discount > 0 && net > 0 && net < current) {
+      return {
+        settled: false,
+        orig: current,
+        net,
+        discount,
+        matchStart: expected.index,
+        matchEnd: expected.index + expected[0].length,
+        matchText: expected[0]
+      };
+    }
+  }
+
+  for (const pattern of BILLING_LEGACY_PATTERNS) {
+    const found = pattern.re.exec(text);
+    if (!found) continue;
+    let discount = 0;
+    let net = 0;
+    if (pattern.kind === "discountThenNet") {
+      discount = billingNumber(found[1]);
+      net = billingNumber(found[2]);
+    } else if (pattern.kind === "net") {
+      net = billingNumber(found[1]);
+      discount = current - net;
+    } else {
+      discount = billingNumber(found[1]);
+      net = current - discount;
+    }
+    if (discount > 0 && net > 0 && net < current && discount === current - net) {
+      return {
+        settled: false,
+        orig: current,
+        net,
+        discount,
+        matchStart: found.index,
+        matchEnd: found.index + found[0].length,
+        matchText: found[0]
+      };
+    }
+  }
+
+  return null;
+}
+
+// 정산 문구가 괄호 안에 적혀 있었으면 괄호째 바꿔 괄호가 겹치지 않게 한다.
+function billingMatchRange(text, info) {
+  let start = info.matchStart;
+  let end = info.matchEnd;
+  if (start > 0 && text[start - 1] === "(" && text[end] === ")") {
+    start -= 1;
+    end += 1;
+  }
+  return { start, end };
+}
+
+function billingTidy(text) {
+  return String(text)
+    .replace(/\s*·\s*·\s*/g, " · ")
+    .replace(/\(\s*\)/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/^[\s·]+|[\s·]+$/g, "");
+}
+
+// 목록에서 메모를 보여 줄 때는 정산 문구를 따로 안내하므로 본문에서 덜어 낸다.
+function billingMemoText(memo, info) {
+  const text = String(memo || "");
+  if (!info || typeof info.matchStart !== "number") return text;
+  const { start, end } = billingMatchRange(text, info);
+  return billingTidy(text.slice(0, start) + text.slice(end));
+}
+
+// 정산/되돌리기 뒤에 메모에 남길 문구. 카드 이름 같은 앞뒤 메모는 그대로 둔다.
+function billingMemoAfter(memo, info, toSettled) {
+  const text = String(memo || "");
+  const discount = Number(info.discount).toLocaleString("ko-KR");
+  const tag = toSettled
+    ? `[정산완료: 원금 ${Number(info.orig).toLocaleString("ko-KR")}원 | 할인 ${discount}원]`
+    : `[할인예상: ${discount}원 | 실청구 ${Number(info.net).toLocaleString("ko-KR")}원]`;
+  if (typeof info.matchStart !== "number") return billingTidy(text ? `${text} · ${tag}` : tag);
+  const { start, end } = billingMatchRange(text, info);
+  return billingTidy(text.slice(0, start) + tag + text.slice(end));
+}
+
 function budgetMonthBar(year, selectedMonth) {
   return `
     <div class="budget-months" role="tablist" aria-label="${year}년 월 선택">
@@ -2791,13 +2927,34 @@ function budgetPendingRow(item) {
     </div>`;
 }
 
+function budgetBillingLine(item, billing) {
+  if (!billing) return "";
+  if (billing.settled) {
+    return `
+        <div class="budget-billing is-settled">
+          <span class="budget-billing-note">원금 ${budgetWon(billing.orig)} · 할인 -${budgetWon(billing.discount)}</span>
+          <button type="button" class="budget-settle is-settled" data-settle-expense="${esc(item.id)}"
+            aria-label="정산을 풀고 원래 결제 금액으로 되돌리기">✅ 정산완료</button>
+        </div>`;
+  }
+  return `
+        <div class="budget-billing">
+          <span class="budget-billing-note">예상 실청구 ${budgetWon(billing.net)} · 할인 -${budgetWon(billing.discount)}</span>
+          <button type="button" class="budget-settle" data-settle-expense="${esc(item.id)}"
+            aria-label="카드사에서 확인한 실청구 금액으로 정산">☑️ 실청구 정산</button>
+        </div>`;
+}
+
 function budgetItemRow(item) {
   const isIncome = item.type === "income";
+  const billing = isIncome ? null : parseBillingDiscount(item.amount, item.memo);
+  const memoText = billing ? billingMemoText(item.memo, billing) : (item.memo || "");
   return `
     <div class="budget-item">
       <div class="budget-item-main">
         <strong>${esc(item.title)}</strong>
-        <p>${esc(item.category)} · ${esc(item.transaction_date)}${isIncome ? (item.is_received ? " · 입금됨" : " · 예정") : ""}${item.memo ? ` · ${esc(item.memo)}` : ""}</p>
+        <p>${esc(item.category)} · ${esc(item.transaction_date)}${isIncome ? (item.is_received ? " · 입금됨" : " · 예정") : ""}${memoText ? ` · ${esc(memoText)}` : ""}</p>
+        ${budgetBillingLine(item, billing)}
       </div>
       <div class="budget-item-side">
         <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
@@ -3255,6 +3412,42 @@ async function openBudget(monthParam) {
 
   document.querySelectorAll("[data-delete-income]").forEach(button => {
     button.onclick = () => deleteRow("income", button.dataset.deleteIncome);
+  });
+
+  // ☑️ 실청구 정산 / ✅ 정산완료 — 카드사에서 확인한 실청구 금액으로 바꾸고, 다시 누르면 원금으로 되돌린다.
+  document.querySelectorAll("[data-settle-expense]").forEach(button => {
+    button.onclick = async () => {
+      const item = rows.find(row => String(row.id) === button.dataset.settleExpense);
+      if (!item) return;
+      const billing = parseBillingDiscount(item.amount, item.memo);
+      if (!billing) {
+        alert("청구할인 금액을 메모에서 읽지 못했어요. 메모를 확인해 줘.");
+        return;
+      }
+
+      const toSettled = !billing.settled;
+      const message = toSettled
+        ? `실청구 금액 ${budgetWon(billing.net)}으로 정산할까? (원금 ${budgetWon(billing.orig)}, 할인 -${budgetWon(billing.discount)})`
+        : `원래 결제 금액 ${budgetWon(billing.orig)}으로 되돌릴까?`;
+      if (!confirm(message)) return;
+
+      const { error } = await supabase
+        .from("budget_transactions")
+        .update({
+          amount: toSettled ? billing.net : billing.orig,
+          memo: billingMemoAfter(item.memo, billing, toSettled)
+        })
+        .eq("id", item.id)
+        .eq("family_id", currentFamilyId)
+        .eq("type", "expense");
+
+      if (error) {
+        alert("실청구 정산에 실패했어요: " + error.message);
+        return;
+      }
+
+      openBudget(selectedMonth);
+    };
   });
 
   document.querySelectorAll("[data-receive-income]").forEach(button => {
