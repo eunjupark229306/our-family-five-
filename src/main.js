@@ -1943,6 +1943,82 @@ async function openShoppingFridge(sub = "fridge") {
 }
 
 
+// ── 마트행사 날짜 파싱 ──────────────────────────────────────────────────
+// "12/17", "12/15~12/22", "2026-12-17", "12/19" 같은 표기를 보고 있는 달 기준으로 읽는다.
+function parseMartDateRange(text, viewYear, viewMonth) {
+  const raw = String(text || "").trim();
+  if (!raw) return null;
+
+  const re = /(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})|(\d{1,2})\s*[\/.]\s*(\d{1,2})/g;
+  const tokens = [];
+  let match;
+  while ((match = re.exec(raw)) !== null) {
+    if (match[1]) {
+      tokens.push({ y: Number(match[1]), mo: Number(match[2]), d: Number(match[3]) });
+    } else {
+      tokens.push({ y: null, mo: Number(match[4]), d: Number(match[5]) });
+    }
+  }
+  if (!tokens.length) return null;
+
+  // 연도가 없는 날짜는 보고 있는 달과 가장 가까운 해로 잡는다(12월 화면이면 12/17 → 그해 12/17).
+  const ref = new Date(viewYear, Math.max(0, Math.min(11, viewMonth - 1)), 15);
+  const pickYear = (mo, d) => {
+    let best = viewYear;
+    let bestDiff = Infinity;
+    for (let y = viewYear - 1; y <= viewYear + 1; y++) {
+      const diff = Math.abs(new Date(y, mo - 1, d).getTime() - ref.getTime());
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = y;
+      }
+    }
+    return best;
+  };
+  const makeDate = (token, fallbackYear) => {
+    const { mo, d } = token;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    const y = token.y != null ? token.y : (fallbackYear != null ? fallbackYear : pickYear(mo, d));
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt;
+  };
+
+  const start = makeDate(tokens[0], null);
+  if (!start) return null;
+  let end = tokens.length > 1 ? makeDate(tokens[1], start.getFullYear()) : start;
+  if (!end) return null;
+  if (tokens.length > 1 && tokens[1].y == null && end < start) {
+    end = makeDate(tokens[1], start.getFullYear() + 1);
+    if (!end) return null;
+  }
+  if (end < start) end = start;
+
+  return { start, end, startKey: dateKey(start), endKey: dateKey(end) };
+}
+
+function martTone(shop) {
+  const name = String(shop || "");
+  if (name.includes("세일")) return "sale";
+  if (name.includes("롯데")) return "lotte";
+  if (name.includes("홈플러스")) return "homeplus";
+  if (name.includes("이마트")) return "emart";
+  if (name.includes("코스트코")) return "costco";
+  return "other";
+}
+
+function martDaysBetween(fromKey, toKey) {
+  const [fy, fm, fd] = fromKey.split("-").map(Number);
+  const [ty, tm, td] = toKey.split("-").map(Number);
+  return Math.round((new Date(ty, tm - 1, td).getTime() - new Date(fy, fm - 1, fd).getTime()) / 86400000);
+}
+
+function martDateLabel(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const weekday = ["일", "월", "화", "수", "목", "금", "토"][new Date(y, m - 1, d).getDay()];
+  return `${m}월 ${d}일 (${weekday})`;
+}
+
 // 알뜰 > 마트행사: shopping-fridge 키 안의 events를 읽고 쓴다(웹·미니앱 공통 데이터).
 async function openMartEvents() {
   tabSubs.savings = "events";
@@ -1972,8 +2048,18 @@ async function openMartEvents() {
   store.freezer = Array.isArray(store.freezer) ? store.freezer : [];
   store.events = Array.isArray(store.events) ? store.events : [];
 
+  const today = new Date();
+  const todayKey = dateKey(today);
+  let viewDate = new Date(today.getFullYear(), today.getMonth(), 1);
+  let selectedDate = todayKey;
+  // 처음에는 오늘 행사가 있으면 오늘 날짜만, 없으면 전체 목록을 보여 준다.
+  let filterMode = store.events.some(item => {
+    const range = parseMartDateRange(item.date, today.getFullYear(), today.getMonth() + 1);
+    return range && todayKey >= range.startKey && todayKey <= range.endKey;
+  }) ? "day" : "all";
+
   async function persist() {
-    const { error } = await supabase
+    const { error: saveError } = await supabase
       .from("family_data")
       .upsert({
         user_id: user.id,
@@ -1983,14 +2069,122 @@ async function openMartEvents() {
         updated_at: new Date().toISOString()
       }, { onConflict: "family_id,key" });
 
-    if (error) {
-      alert("저장하지 못했어요: " + error.message);
+    if (saveError) {
+      alert("저장하지 못했어요: " + saveError.message);
       return false;
     }
     return true;
   }
 
+  function rangesForMonth(year, month) {
+    return store.events.map(item => parseMartDateRange(item.date, year, month));
+  }
+
+  function eventsOnDate(dayKey, ranges) {
+    return store.events
+      .map((item, index) => ({ item, index, range: ranges[index] }))
+      .filter(({ range }) => range && dayKey >= range.startKey && dayKey <= range.endKey);
+  }
+
+  function statusFor(range) {
+    if (!range) return null;
+    if (todayKey < range.startKey) {
+      const days = martDaysBetween(todayKey, range.startKey);
+      return { text: days === 1 ? "내일 시작" : `D-${days}`, tone: "upcoming" };
+    }
+    if (todayKey <= range.endKey) {
+      return { text: range.startKey === range.endKey ? "오늘만" : "오늘 진행 중", tone: "today" };
+    }
+    return { text: "종료", tone: "ended" };
+  }
+
+  function moveMonth(step) {
+    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + step, 1);
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth() + 1;
+    const ranges = rangesForMonth(year, month);
+    const lastDate = new Date(year, month, 0).getDate();
+    let picked = "";
+    for (let day = 1; day <= lastDate && !picked; day++) {
+      const dayKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      if (eventsOnDate(dayKey, ranges).length) picked = dayKey;
+    }
+    if (!picked) {
+      const isThisMonth = year === today.getFullYear() && month === today.getMonth() + 1;
+      picked = isThisMonth ? todayKey : `${year}-${String(month).padStart(2, "0")}-01`;
+    }
+    selectedDate = picked;
+    filterMode = "day";
+    render();
+  }
+
   function render() {
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth() + 1;
+    const monthPad = String(month).padStart(2, "0");
+    const firstDay = new Date(year, month - 1, 1).getDay();
+    const lastDate = new Date(year, month, 0).getDate();
+    const ranges = rangesForMonth(year, month);
+
+    const shops = [];
+    store.events.forEach(item => {
+      if (item && item.shop && !shops.includes(item.shop)) shops.push(item.shop);
+    });
+
+    let dayCells = "";
+    for (let blank = 0; blank < firstDay; blank++) {
+      dayCells += `<div class="mart-day is-blank" aria-hidden="true"></div>`;
+    }
+    for (let day = 1; day <= lastDate; day++) {
+      const dayKey = `${year}-${monthPad}-${String(day).padStart(2, "0")}`;
+      const hits = eventsOnDate(dayKey, ranges);
+      const tones = [];
+      hits.forEach(({ item }) => {
+        const tone = martTone(item.shop);
+        if (!tones.includes(tone)) tones.push(tone);
+      });
+      const isToday = dayKey === todayKey;
+      const isSelected = filterMode === "day" && dayKey === selectedDate;
+      dayCells += `
+        <button type="button" class="mart-day${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}${hits.length ? " has-event" : ""}"
+          data-mart-day="${dayKey}" aria-label="${month}월 ${day}일${hits.length ? ` 행사 ${hits.length}건` : " 행사 없음"}">
+          <span class="mart-day-num">${day}</span>
+          <span class="mart-day-dots">${tones.slice(0, 3).map(tone => `<i class="mart-dot mart-${tone}"></i>`).join("")}</span>
+          ${hits.length ? `<span class="mart-day-count">${hits.length}</span>` : ""}
+        </button>`;
+    }
+
+    const visible = filterMode === "all"
+      ? store.events.map((item, index) => ({ item, index, range: ranges[index] }))
+      : eventsOnDate(selectedDate, ranges);
+    const isTodayList = filterMode === "day" && selectedDate === todayKey;
+    const listTitle = filterMode === "all" ? "전체 행사" : `${martDateLabel(selectedDate)} 행사`;
+
+    const listHtml = visible.map(({ item, index, range }) => {
+      const status = statusFor(range);
+      const tone = martTone(item.shop);
+      const price = Number(item.price || 0);
+      return `
+        <div class="event-record mart-tone-${tone}${status && status.tone === "today" ? " is-today" : ""}${status && status.tone === "ended" ? " is-ended" : ""}">
+          <div class="event-record-top">
+            <span class="mart-tag mart-${tone}"><i class="mart-dot mart-${tone}"></i>${esc(item.shop)}</span>
+            ${status ? `<span class="mart-status ${status.tone}">${status.text}</span>` : ""}
+          </div>
+          <strong>${esc(item.name)}</strong>
+          <p class="event-price">할인 가격: ${price > 0 ? price.toLocaleString("ko-KR") + "원" : "가격 미정"}</p>
+          ${item.date ? `<p>행사 기간: ${esc(item.date)}</p>` : ""}
+          ${item.memo ? `<p>메모: ${esc(item.memo)}</p>` : ""}
+          <div class="row-actions">
+            <button type="button" class="ghost" data-add-shopping="${index}">🛒 장보기에 담기</button>
+            <button type="button" class="ghost" data-delete-event="${index}">삭제</button>
+          </div>
+        </div>`;
+    }).join("") || `<p class="mart-empty">${
+      filterMode === "all"
+        ? "아직 등록된 행사가 없어요."
+        : `<strong>${martDateLabel(selectedDate)}</strong>에 진행 중인 행사가 없어요.`
+    }</p>`;
+
     app.innerHTML = `
       <main class="shell" data-page="events">
         ${appHeader("savings")}
@@ -2000,18 +2194,44 @@ async function openMartEvents() {
         <header class="page-header">
           <div class="eyebrow">MART EVENTS</div>
           <h1>🏪 마트행사</h1>
-          <p>이번 주 마트 할인 상품과 쿠폰을 적어 두고, 장보기 목록으로 바로 넘겨요.</p>
+          <p>달력에서 날짜를 누르면 그날 진행 중인 마트 할인을 모아 보여 드려요. 장보기 목록으로 바로 넘길 수 있어요.</p>
         </header>
 
-        <section class="card">
-          <div class="memo-head">
-            <div class="memo-title">
-              <div class="eyebrow">THIS WEEK</div>
-              <h2>🏷️ 행사 기록</h2>
-            </div>
-            <span class="memo-count">${store.events.length}건</span>
+        <section class="card mart-calendar-card">
+          <div class="mart-cal-head">
+            <button type="button" class="soft-button mart-cal-nav" id="martPrevMonth" aria-label="이전 달">◀</button>
+            <strong class="mart-cal-title">${year}년 ${month}월</strong>
+            <button type="button" class="soft-button mart-cal-nav" id="martNextMonth" aria-label="다음 달">▶</button>
+            <button type="button" class="soft-button mart-cal-today${filterMode === "day" && selectedDate === todayKey ? " on" : ""}" id="martToday">오늘</button>
           </div>
+          <div class="mart-weekdays">
+            ${["일", "월", "화", "수", "목", "금", "토"].map(w => `<strong>${w}</strong>`).join("")}
+          </div>
+          <div class="mart-days">${dayCells}</div>
+          ${shops.length ? `<div class="mart-legend">
+            ${shops.map(shop => `<span class="mart-legend-item"><i class="mart-dot mart-${martTone(shop)}"></i>${esc(shop)}</span>`).join("")}
+          </div>` : ""}
+        </section>
 
+        <section class="card">
+          <div class="mart-list-head">
+            <div class="memo-title">
+              <div class="eyebrow">${filterMode === "all" ? "ALL MART EVENTS" : "MART EVENTS BY DAY"}</div>
+              <h2>🏷️ ${esc(listTitle)}${isTodayList ? ` <span class="mart-today-chip">오늘</span>` : ""}</h2>
+            </div>
+            <div class="mart-list-tools">
+              <span class="memo-count">${visible.length}건</span>
+              <button type="button" class="soft-button mart-view-toggle${filterMode === "all" ? " on" : ""}" id="martViewToggle">${filterMode === "all" ? "날짜별 보기" : "전체 보기"}</button>
+            </div>
+          </div>
+          <div id="eventList">${listHtml}</div>
+        </section>
+
+        <section class="card">
+          <div class="memo-title">
+            <div class="eyebrow">ADD MART EVENT</div>
+            <h2>➕ 행사 추가</h2>
+          </div>
           <form id="eventForm">
             <label>마트 이름
               <input id="eventShop" placeholder="예: 세일마트, 홈플러스" required>
@@ -2036,28 +2256,23 @@ async function openMartEvents() {
             <button class="primary" type="submit">+ 행사 기록 저장</button>
           </form>
         </section>
-
-        <section class="card">
-          <h2>🛍️ 저장한 행사</h2>
-          <div id="eventList">
-            ${store.events.map((item, index) => `
-              <div class="event-record">
-                <strong>${esc(item.shop)} · ${esc(item.name)}</strong>
-                <p>할인 가격: ${Number(item.price || 0).toLocaleString("ko-KR")}원</p>
-                ${item.date ? `<p>행사 기간: ${esc(item.date)}</p>` : ""}
-                ${item.memo ? `<p>메모: ${esc(item.memo)}</p>` : ""}
-                <div class="row-actions">
-                  <button type="button" class="ghost" data-add-shopping="${index}">🛒 장보기에 담기</button>
-                  <button type="button" class="ghost" data-delete-event="${index}">삭제</button>
-                </div>
-              </div>
-            `).join("") || "<p>아직 등록된 행사가 없어요.</p>"}
-          </div>
-        </section>
       </main>`;
 
     const main = app.querySelector('[data-page="events"]');
     document.querySelector("#eventBack").onclick = renderHome;
+    document.querySelector("#martPrevMonth").onclick = () => moveMonth(-1);
+    document.querySelector("#martNextMonth").onclick = () => moveMonth(1);
+    document.querySelector("#martToday").onclick = () => {
+      const now = new Date();
+      viewDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      selectedDate = dateKey(now);
+      filterMode = "day";
+      render();
+    };
+    document.querySelector("#martViewToggle").onclick = () => {
+      filterMode = filterMode === "all" ? "day" : "all";
+      render();
+    };
 
     document.querySelector("#eventForm").onsubmit = async event => {
       event.preventDefault();
@@ -2074,11 +2289,38 @@ async function openMartEvents() {
         return;
       }
 
-      store.events.unshift({ shop, name, price, date, memo });
+      store.events.unshift({
+        id: "evt-" + Date.now().toString(36),
+        shop,
+        name,
+        price,
+        date,
+        memo,
+        createdAt: new Date().toISOString()
+      });
+
+      // 방금 넣은 행사가 보이도록 그 행사 시작 날짜로 달력을 옮겨 준다.
+      const added = parseMartDateRange(date, viewDate.getFullYear(), viewDate.getMonth() + 1);
+      if (added) {
+        viewDate = new Date(added.start.getFullYear(), added.start.getMonth(), 1);
+        selectedDate = added.startKey;
+        filterMode = "day";
+      } else {
+        filterMode = "all";
+      }
+
       if (await persist()) render();
     };
 
     main.addEventListener("click", async event => {
+      const dayButton = event.target.closest("[data-mart-day]");
+      if (dayButton) {
+        selectedDate = dayButton.dataset.martDay;
+        filterMode = "day";
+        render();
+        return;
+      }
+
       const add = event.target.closest("[data-add-shopping]");
       if (add) {
         const item = store.events[Number(add.dataset.addShopping)];
@@ -2104,7 +2346,6 @@ async function openMartEvents() {
 
   render();
 }
-
 
 async function openHouseholdManagement() {
   const { data: { user } } = await supabase.auth.getUser();

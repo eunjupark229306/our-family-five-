@@ -1837,6 +1837,71 @@ async function openShoppingFridge(sub = "fridge") {
   }
   render();
 }
+function parseMartDateRange(text, viewYear, viewMonth) {
+  const raw = String(text || "").trim();
+  if (!raw) return null;
+  const re = /(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})|(\d{1,2})\s*[\/.]\s*(\d{1,2})/g;
+  const tokens = [];
+  let match;
+  while ((match = re.exec(raw)) !== null) {
+    if (match[1]) {
+      tokens.push({ y: Number(match[1]), mo: Number(match[2]), d: Number(match[3]) });
+    } else {
+      tokens.push({ y: null, mo: Number(match[4]), d: Number(match[5]) });
+    }
+  }
+  if (!tokens.length) return null;
+  const ref = new Date(viewYear, Math.max(0, Math.min(11, viewMonth - 1)), 15);
+  const pickYear = (mo, d) => {
+    let best = viewYear;
+    let bestDiff = Infinity;
+    for (let y = viewYear - 1; y <= viewYear + 1; y++) {
+      const diff = Math.abs(new Date(y, mo - 1, d).getTime() - ref.getTime());
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = y;
+      }
+    }
+    return best;
+  };
+  const makeDate = (token, fallbackYear) => {
+    const { mo, d } = token;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    const y = token.y != null ? token.y : fallbackYear != null ? fallbackYear : pickYear(mo, d);
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt;
+  };
+  const start2 = makeDate(tokens[0], null);
+  if (!start2) return null;
+  let end = tokens.length > 1 ? makeDate(tokens[1], start2.getFullYear()) : start2;
+  if (!end) return null;
+  if (tokens.length > 1 && tokens[1].y == null && end < start2) {
+    end = makeDate(tokens[1], start2.getFullYear() + 1);
+    if (!end) return null;
+  }
+  if (end < start2) end = start2;
+  return { start: start2, end, startKey: dateKey(start2), endKey: dateKey(end) };
+}
+function martTone(shop) {
+  const name = String(shop || "");
+  if (name.includes("\uC138\uC77C")) return "sale";
+  if (name.includes("\uB86F\uB370")) return "lotte";
+  if (name.includes("\uD648\uD50C\uB7EC\uC2A4")) return "homeplus";
+  if (name.includes("\uC774\uB9C8\uD2B8")) return "emart";
+  if (name.includes("\uCF54\uC2A4\uD2B8\uCF54")) return "costco";
+  return "other";
+}
+function martDaysBetween(fromKey, toKey) {
+  const [fy, fm, fd] = fromKey.split("-").map(Number);
+  const [ty, tm, td] = toKey.split("-").map(Number);
+  return Math.round((new Date(ty, tm - 1, td).getTime() - new Date(fy, fm - 1, fd).getTime()) / 864e5);
+}
+function martDateLabel(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const weekday = ["\uC77C", "\uC6D4", "\uD654", "\uC218", "\uBAA9", "\uAE08", "\uD1A0"][new Date(y, m - 1, d).getDay()];
+  return `${m}\uC6D4 ${d}\uC77C (${weekday})`;
+}
 async function openMartEvents() {
   tabSubs.savings = "events";
   const { data: { user } } = await supabase.auth.getUser();
@@ -1855,21 +1920,120 @@ async function openMartEvents() {
   store2.fridge = Array.isArray(store2.fridge) ? store2.fridge : [];
   store2.freezer = Array.isArray(store2.freezer) ? store2.freezer : [];
   store2.events = Array.isArray(store2.events) ? store2.events : [];
+  const today = /* @__PURE__ */ new Date();
+  const todayKey = dateKey(today);
+  let viewDate = new Date(today.getFullYear(), today.getMonth(), 1);
+  let selectedDate = todayKey;
+  let filterMode = store2.events.some((item) => {
+    const range = parseMartDateRange(item.date, today.getFullYear(), today.getMonth() + 1);
+    return range && todayKey >= range.startKey && todayKey <= range.endKey;
+  }) ? "day" : "all";
   async function persist() {
-    const { error: error2 } = await supabase.from("family_data").upsert({
+    const { error: saveError } = await supabase.from("family_data").upsert({
       user_id: user.id,
       family_id: currentFamilyId,
       key,
       value: store2,
       updated_at: (/* @__PURE__ */ new Date()).toISOString()
     }, { onConflict: "family_id,key" });
-    if (error2) {
-      alert("\uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + error2.message);
+    if (saveError) {
+      alert("\uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: " + saveError.message);
       return false;
     }
     return true;
   }
+  function rangesForMonth(year, month) {
+    return store2.events.map((item) => parseMartDateRange(item.date, year, month));
+  }
+  function eventsOnDate(dayKey, ranges) {
+    return store2.events.map((item, index) => ({ item, index, range: ranges[index] })).filter(({ range }) => range && dayKey >= range.startKey && dayKey <= range.endKey);
+  }
+  function statusFor(range) {
+    if (!range) return null;
+    if (todayKey < range.startKey) {
+      const days = martDaysBetween(todayKey, range.startKey);
+      return { text: days === 1 ? "\uB0B4\uC77C \uC2DC\uC791" : `D-${days}`, tone: "upcoming" };
+    }
+    if (todayKey <= range.endKey) {
+      return { text: range.startKey === range.endKey ? "\uC624\uB298\uB9CC" : "\uC624\uB298 \uC9C4\uD589 \uC911", tone: "today" };
+    }
+    return { text: "\uC885\uB8CC", tone: "ended" };
+  }
+  function moveMonth(step) {
+    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + step, 1);
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth() + 1;
+    const ranges = rangesForMonth(year, month);
+    const lastDate = new Date(year, month, 0).getDate();
+    let picked = "";
+    for (let day = 1; day <= lastDate && !picked; day++) {
+      const dayKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      if (eventsOnDate(dayKey, ranges).length) picked = dayKey;
+    }
+    if (!picked) {
+      const isThisMonth = year === today.getFullYear() && month === today.getMonth() + 1;
+      picked = isThisMonth ? todayKey : `${year}-${String(month).padStart(2, "0")}-01`;
+    }
+    selectedDate = picked;
+    filterMode = "day";
+    render();
+  }
   function render() {
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth() + 1;
+    const monthPad = String(month).padStart(2, "0");
+    const firstDay = new Date(year, month - 1, 1).getDay();
+    const lastDate = new Date(year, month, 0).getDate();
+    const ranges = rangesForMonth(year, month);
+    const shops = [];
+    store2.events.forEach((item) => {
+      if (item && item.shop && !shops.includes(item.shop)) shops.push(item.shop);
+    });
+    let dayCells = "";
+    for (let blank = 0; blank < firstDay; blank++) {
+      dayCells += `<div class="mart-day is-blank" aria-hidden="true"></div>`;
+    }
+    for (let day = 1; day <= lastDate; day++) {
+      const dayKey = `${year}-${monthPad}-${String(day).padStart(2, "0")}`;
+      const hits = eventsOnDate(dayKey, ranges);
+      const tones = [];
+      hits.forEach(({ item }) => {
+        const tone = martTone(item.shop);
+        if (!tones.includes(tone)) tones.push(tone);
+      });
+      const isToday = dayKey === todayKey;
+      const isSelected = filterMode === "day" && dayKey === selectedDate;
+      dayCells += `
+        <button type="button" class="mart-day${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}${hits.length ? " has-event" : ""}"
+          data-mart-day="${dayKey}" aria-label="${month}\uC6D4 ${day}\uC77C${hits.length ? ` \uD589\uC0AC ${hits.length}\uAC74` : " \uD589\uC0AC \uC5C6\uC74C"}">
+          <span class="mart-day-num">${day}</span>
+          <span class="mart-day-dots">${tones.slice(0, 3).map((tone) => `<i class="mart-dot mart-${tone}"></i>`).join("")}</span>
+          ${hits.length ? `<span class="mart-day-count">${hits.length}</span>` : ""}
+        </button>`;
+    }
+    const visible = filterMode === "all" ? store2.events.map((item, index) => ({ item, index, range: ranges[index] })) : eventsOnDate(selectedDate, ranges);
+    const isTodayList = filterMode === "day" && selectedDate === todayKey;
+    const listTitle = filterMode === "all" ? "\uC804\uCCB4 \uD589\uC0AC" : `${martDateLabel(selectedDate)} \uD589\uC0AC`;
+    const listHtml = visible.map(({ item, index, range }) => {
+      const status = statusFor(range);
+      const tone = martTone(item.shop);
+      const price = Number(item.price || 0);
+      return `
+        <div class="event-record mart-tone-${tone}${status && status.tone === "today" ? " is-today" : ""}${status && status.tone === "ended" ? " is-ended" : ""}">
+          <div class="event-record-top">
+            <span class="mart-tag mart-${tone}"><i class="mart-dot mart-${tone}"></i>${esc(item.shop)}</span>
+            ${status ? `<span class="mart-status ${status.tone}">${status.text}</span>` : ""}
+          </div>
+          <strong>${esc(item.name)}</strong>
+          <p class="event-price">\uD560\uC778 \uAC00\uACA9: ${price > 0 ? price.toLocaleString("ko-KR") + "\uC6D0" : "\uAC00\uACA9 \uBBF8\uC815"}</p>
+          ${item.date ? `<p>\uD589\uC0AC \uAE30\uAC04: ${esc(item.date)}</p>` : ""}
+          ${item.memo ? `<p>\uBA54\uBAA8: ${esc(item.memo)}</p>` : ""}
+          <div class="row-actions">
+            <button type="button" class="ghost" data-add-shopping="${index}">\u{1F6D2} \uC7A5\uBCF4\uAE30\uC5D0 \uB2F4\uAE30</button>
+            <button type="button" class="ghost" data-delete-event="${index}">\uC0AD\uC81C</button>
+          </div>
+        </div>`;
+    }).join("") || `<p class="mart-empty">${filterMode === "all" ? "\uC544\uC9C1 \uB4F1\uB85D\uB41C \uD589\uC0AC\uAC00 \uC5C6\uC5B4\uC694." : `<strong>${martDateLabel(selectedDate)}</strong>\uC5D0 \uC9C4\uD589 \uC911\uC778 \uD589\uC0AC\uAC00 \uC5C6\uC5B4\uC694.`}</p>`;
     app.innerHTML = `
       <main class="shell" data-page="events">
         ${appHeader("savings")}
@@ -1879,18 +2043,44 @@ async function openMartEvents() {
         <header class="page-header">
           <div class="eyebrow">MART EVENTS</div>
           <h1>\u{1F3EA} \uB9C8\uD2B8\uD589\uC0AC</h1>
-          <p>\uC774\uBC88 \uC8FC \uB9C8\uD2B8 \uD560\uC778 \uC0C1\uD488\uACFC \uCFE0\uD3F0\uC744 \uC801\uC5B4 \uB450\uACE0, \uC7A5\uBCF4\uAE30 \uBAA9\uB85D\uC73C\uB85C \uBC14\uB85C \uB118\uACA8\uC694.</p>
+          <p>\uB2EC\uB825\uC5D0\uC11C \uB0A0\uC9DC\uB97C \uB204\uB974\uBA74 \uADF8\uB0A0 \uC9C4\uD589 \uC911\uC778 \uB9C8\uD2B8 \uD560\uC778\uC744 \uBAA8\uC544 \uBCF4\uC5EC \uB4DC\uB824\uC694. \uC7A5\uBCF4\uAE30 \uBAA9\uB85D\uC73C\uB85C \uBC14\uB85C \uB118\uAE38 \uC218 \uC788\uC5B4\uC694.</p>
         </header>
 
-        <section class="card">
-          <div class="memo-head">
-            <div class="memo-title">
-              <div class="eyebrow">THIS WEEK</div>
-              <h2>\u{1F3F7}\uFE0F \uD589\uC0AC \uAE30\uB85D</h2>
-            </div>
-            <span class="memo-count">${store2.events.length}\uAC74</span>
+        <section class="card mart-calendar-card">
+          <div class="mart-cal-head">
+            <button type="button" class="soft-button mart-cal-nav" id="martPrevMonth" aria-label="\uC774\uC804 \uB2EC">\u25C0</button>
+            <strong class="mart-cal-title">${year}\uB144 ${month}\uC6D4</strong>
+            <button type="button" class="soft-button mart-cal-nav" id="martNextMonth" aria-label="\uB2E4\uC74C \uB2EC">\u25B6</button>
+            <button type="button" class="soft-button mart-cal-today${filterMode === "day" && selectedDate === todayKey ? " on" : ""}" id="martToday">\uC624\uB298</button>
           </div>
+          <div class="mart-weekdays">
+            ${["\uC77C", "\uC6D4", "\uD654", "\uC218", "\uBAA9", "\uAE08", "\uD1A0"].map((w) => `<strong>${w}</strong>`).join("")}
+          </div>
+          <div class="mart-days">${dayCells}</div>
+          ${shops.length ? `<div class="mart-legend">
+            ${shops.map((shop) => `<span class="mart-legend-item"><i class="mart-dot mart-${martTone(shop)}"></i>${esc(shop)}</span>`).join("")}
+          </div>` : ""}
+        </section>
 
+        <section class="card">
+          <div class="mart-list-head">
+            <div class="memo-title">
+              <div class="eyebrow">${filterMode === "all" ? "ALL MART EVENTS" : "MART EVENTS BY DAY"}</div>
+              <h2>\u{1F3F7}\uFE0F ${esc(listTitle)}${isTodayList ? ` <span class="mart-today-chip">\uC624\uB298</span>` : ""}</h2>
+            </div>
+            <div class="mart-list-tools">
+              <span class="memo-count">${visible.length}\uAC74</span>
+              <button type="button" class="soft-button mart-view-toggle${filterMode === "all" ? " on" : ""}" id="martViewToggle">${filterMode === "all" ? "\uB0A0\uC9DC\uBCC4 \uBCF4\uAE30" : "\uC804\uCCB4 \uBCF4\uAE30"}</button>
+            </div>
+          </div>
+          <div id="eventList">${listHtml}</div>
+        </section>
+
+        <section class="card">
+          <div class="memo-title">
+            <div class="eyebrow">ADD MART EVENT</div>
+            <h2>\u2795 \uD589\uC0AC \uCD94\uAC00</h2>
+          </div>
           <form id="eventForm">
             <label>\uB9C8\uD2B8 \uC774\uB984
               <input id="eventShop" placeholder="\uC608: \uC138\uC77C\uB9C8\uD2B8, \uD648\uD50C\uB7EC\uC2A4" required>
@@ -1915,27 +2105,22 @@ async function openMartEvents() {
             <button class="primary" type="submit">+ \uD589\uC0AC \uAE30\uB85D \uC800\uC7A5</button>
           </form>
         </section>
-
-        <section class="card">
-          <h2>\u{1F6CD}\uFE0F \uC800\uC7A5\uD55C \uD589\uC0AC</h2>
-          <div id="eventList">
-            ${store2.events.map((item, index) => `
-              <div class="event-record">
-                <strong>${esc(item.shop)} \xB7 ${esc(item.name)}</strong>
-                <p>\uD560\uC778 \uAC00\uACA9: ${Number(item.price || 0).toLocaleString("ko-KR")}\uC6D0</p>
-                ${item.date ? `<p>\uD589\uC0AC \uAE30\uAC04: ${esc(item.date)}</p>` : ""}
-                ${item.memo ? `<p>\uBA54\uBAA8: ${esc(item.memo)}</p>` : ""}
-                <div class="row-actions">
-                  <button type="button" class="ghost" data-add-shopping="${index}">\u{1F6D2} \uC7A5\uBCF4\uAE30\uC5D0 \uB2F4\uAE30</button>
-                  <button type="button" class="ghost" data-delete-event="${index}">\uC0AD\uC81C</button>
-                </div>
-              </div>
-            `).join("") || "<p>\uC544\uC9C1 \uB4F1\uB85D\uB41C \uD589\uC0AC\uAC00 \uC5C6\uC5B4\uC694.</p>"}
-          </div>
-        </section>
       </main>`;
     const main = app.querySelector('[data-page="events"]');
     document.querySelector("#eventBack").onclick = renderHome;
+    document.querySelector("#martPrevMonth").onclick = () => moveMonth(-1);
+    document.querySelector("#martNextMonth").onclick = () => moveMonth(1);
+    document.querySelector("#martToday").onclick = () => {
+      const now = /* @__PURE__ */ new Date();
+      viewDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      selectedDate = dateKey(now);
+      filterMode = "day";
+      render();
+    };
+    document.querySelector("#martViewToggle").onclick = () => {
+      filterMode = filterMode === "all" ? "day" : "all";
+      render();
+    };
     document.querySelector("#eventForm").onsubmit = async (event) => {
       event.preventDefault();
       const shop = document.querySelector("#eventShop").value.trim();
@@ -1948,10 +2133,33 @@ async function openMartEvents() {
         alert("\uB9C8\uD2B8 \uC774\uB984, \uC0C1\uD488\uBA85, \uAC00\uACA9\uC744 \uC785\uB825\uD574 \uC918.");
         return;
       }
-      store2.events.unshift({ shop, name, price, date, memo });
+      store2.events.unshift({
+        id: "evt-" + Date.now().toString(36),
+        shop,
+        name,
+        price,
+        date,
+        memo,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      const added = parseMartDateRange(date, viewDate.getFullYear(), viewDate.getMonth() + 1);
+      if (added) {
+        viewDate = new Date(added.start.getFullYear(), added.start.getMonth(), 1);
+        selectedDate = added.startKey;
+        filterMode = "day";
+      } else {
+        filterMode = "all";
+      }
       if (await persist()) render();
     };
     main.addEventListener("click", async (event) => {
+      const dayButton = event.target.closest("[data-mart-day]");
+      if (dayButton) {
+        selectedDate = dayButton.dataset.martDay;
+        filterMode = "day";
+        render();
+        return;
+      }
       const add = event.target.closest("[data-add-shopping]");
       if (add) {
         const item = store2.events[Number(add.dataset.addShopping)];

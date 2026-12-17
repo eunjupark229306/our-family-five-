@@ -1110,6 +1110,324 @@ form {
   margin-top: 7px;
 }
 
+/* 알뜰 > 마트행사 달력 */
+.mart-calendar-card {
+  padding-bottom: 14px;
+}
+
+.mart-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mart-cal-head .mart-cal-nav {
+  min-height: 38px;
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+.mart-cal-title {
+  flex: 1 1 auto;
+  text-align: center;
+  color: var(--brown-d);
+  font-size: 15px;
+  font-weight: 850;
+  letter-spacing: -0.2px;
+}
+
+.mart-cal-head .mart-cal-today {
+  min-height: 38px;
+  padding: 6px 11px;
+  font-size: 11.5px;
+}
+
+.mart-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 5px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.mart-weekdays strong:first-child {
+  color: #c26a5a;
+}
+
+.mart-weekdays strong:last-child {
+  color: #5a7fa8;
+}
+
+.mart-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mart-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 5px 2px 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+.mart-day.is-blank {
+  border-color: transparent;
+  background: transparent;
+}
+
+.mart-day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mart-day.is-today .mart-day-num {
+  background: var(--brown);
+  color: #fff7ea;
+}
+
+/* 오늘 칸에 행사 건수 배지가 겹치지 않도록 동그라미를 왼쪽으로 살짝 비켜 둔다. */
+.mart-day.is-today.has-event .mart-day-num {
+  transform: translateX(-5px);
+}
+
+.mart-day.is-selected {
+  border-color: #d9a96b;
+  background: linear-gradient(160deg, #fff3e2, #f9e2c6);
+  box-shadow: 0 0 0 2px #f6e3c8;
+  color: var(--brown-d);
+}
+
+.mart-day.is-selected.is-today .mart-day-num {
+  background: var(--brown-d);
+}
+
+.mart-day-count {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--brown-l);
+  color: var(--brown-d);
+  font-size: 8.5px;
+  font-weight: 850;
+  line-height: 1.45;
+}
+
+.mart-day.is-selected .mart-day-count {
+  background: #fff8ec;
+}
+
+.mart-day-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 6px;
+}
+
+.mart-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.mart-dot.mart-sale {
+  background: #2f8a5c;
+}
+
+.mart-dot.mart-lotte {
+  background: #d6484f;
+}
+
+.mart-dot.mart-homeplus {
+  background: #e07a2e;
+}
+
+.mart-dot.mart-emart {
+  background: #d7a445;
+}
+
+.mart-dot.mart-costco {
+  background: #3f7ab5;
+}
+
+.mart-dot.mart-other {
+  background: #9b8b7a;
+}
+
+.mart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 9px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.mart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mart-list-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mart-list-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.mart-list-tools .mart-view-toggle {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 11.5px;
+}
+
+.mart-today-chip {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--brown);
+  color: #fff8ec;
+  font-size: 10px;
+  font-weight: 850;
+  vertical-align: 2px;
+}
+
+.event-record-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.event-record .mart-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brown-l);
+  color: var(--brown-d);
+  font-size: 10.5px;
+  font-weight: 850;
+}
+
+.event-record .mart-tag.mart-sale {
+  background: #e2f2e7;
+  color: #236a45;
+}
+
+.event-record .mart-tag.mart-lotte {
+  background: #fbe4e4;
+  color: #a5323a;
+}
+
+.event-record .mart-tag.mart-homeplus {
+  background: #fdeadd;
+  color: #a15422;
+}
+
+.event-record .mart-tag.mart-emart {
+  background: #f9efd2;
+  color: #8a6414;
+}
+
+.event-record .mart-tag.mart-costco {
+  background: #e2edf8;
+  color: #2b5a86;
+}
+
+.event-record .mart-status {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef3ef;
+  color: var(--ink-2);
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.event-record .mart-status.today {
+  background: var(--brown);
+  color: #fff7ea;
+}
+
+.event-record .mart-status.upcoming {
+  background: #f4ecdf;
+  color: var(--brown-d);
+}
+
+.event-record .mart-status.ended {
+  background: #f1ede8;
+  color: var(--ink-3);
+}
+
+.event-record.is-today {
+  border-color: #dfb583;
+  background: #fff5e7;
+}
+
+.event-record.is-ended {
+  opacity: 0.72;
+}
+
+.event-record .event-price {
+  font-weight: 800;
+  color: var(--brown-d);
+}
+
+.mart-empty {
+  margin-top: 10px;
+  padding: 18px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.mart-empty strong {
+  color: var(--brown-d);
+}
+
 #shoppingList label {
   display: flex;
   align-items: center;
