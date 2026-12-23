@@ -2809,11 +2809,119 @@ function budgetMonthBar(year, selectedMonth) {
     </div>`;
 }
 var BUDGET_LIST_LIMIT = 5;
-var budgetListState = { month: null, open: { pending: false, expense: false, income: false } };
+var budgetListState = { month: null, open: { pending: false, expense: false, income: false }, day: null, filter: "all" };
 function budgetResetListState(selectedMonth) {
   if (budgetListState.month === selectedMonth) return;
   budgetListState.month = selectedMonth;
   budgetListState.open = { pending: false, expense: false, income: false };
+  budgetListState.day = null;
+  budgetListState.filter = "all";
+}
+function budgetCompactWon(value) {
+  const n = Math.abs(Number(value) || 0);
+  if (n >= 1e8) {
+    const eok = n / 1e8;
+    return `${eok >= 10 ? Math.round(eok) : Math.round(eok * 10) / 10}\uC5B5`;
+  }
+  if (n >= 1e4) {
+    const man = n / 1e4;
+    const shown = man >= 100 ? Math.round(man) : Math.round(man * 10) / 10;
+    return `${shown}\uB9CC`;
+  }
+  return Math.round(n).toLocaleString("ko-KR");
+}
+function budgetDayPanel(dayKey, year, month, monthRows, filter) {
+  const dayNumber = Number(String(dayKey).slice(8, 10));
+  const weekday = ["\uC77C", "\uC6D4", "\uD654", "\uC218", "\uBAA9", "\uAE08", "\uD1A0"][new Date(year, month - 1, dayNumber).getDay()];
+  const items = monthRows.filter((item) => String(item.transaction_date || "").slice(0, 10) === dayKey).filter((item) => filter === "income" ? item.type === "income" : filter === "expense" ? item.type === "expense" : true).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  let sumIn = 0;
+  let sumOut = 0;
+  items.forEach((item) => {
+    if (item.type === "income") {
+      if (item.is_received) sumIn += Number(item.amount || 0);
+    } else if (item.type === "expense") sumOut += Number(item.amount || 0);
+  });
+  const what = filter === "income" ? "\uC218\uC785" : filter === "expense" ? "\uC9C0\uCD9C" : "\uC218\uC785\xB7\uC9C0\uCD9C";
+  const rowsHtml = items.length ? items.map((item) => budgetItemRow(item, { day: true })).join("") : `<p class="budget-empty">\uC774 \uB0A0\uC740 ${what} \uB0B4\uC5ED\uC774 \uC5C6\uC5B4.</p>`;
+  return `
+    <div class="budget-day-panel" data-budget-day-panel="${dayKey}">
+      <div class="budget-day-head">
+        <div class="budget-day-when">
+          <strong>${month}\uC6D4 ${dayNumber}\uC77C (${weekday})</strong>
+          <div class="budget-day-sum">
+            ${filter !== "expense" ? `<span class="cal-in">\uC218\uC785 +${budgetWon(sumIn)}</span>` : ""}
+            ${filter !== "income" ? `<span class="cal-out">\uC9C0\uCD9C -${budgetWon(sumOut)}</span>` : ""}
+            <span class="budget-day-count">${items.length}\uAC74</span>
+          </div>
+        </div>
+        <button type="button" class="budget-day-close" data-budget-day-close>\uB2EB\uAE30</button>
+      </div>
+      <div class="budget-list">${rowsHtml}</div>
+    </div>`;
+}
+function budgetCalendarCard(year, month, yearRows, todayString) {
+  const ym = `${year}-${String(month).padStart(2, "0")}`;
+  const filter = budgetListState.filter === "income" || budgetListState.filter === "expense" ? budgetListState.filter : "all";
+  const startWd = new Date(year, month - 1, 1).getDay();
+  const lastDay = new Date(year, month, 0).getDate();
+  const daily = {};
+  yearRows.forEach((item) => {
+    const key = String(item.transaction_date || "").slice(0, 10);
+    if (!key || key.slice(0, 7) !== ym) return;
+    if (!daily[key]) daily[key] = { income: 0, expense: 0 };
+    if (item.type === "expense") daily[key].expense += Number(item.amount || 0);
+    else if (item.type === "income" && item.is_received) daily[key].income += Number(item.amount || 0);
+  });
+  const wds = ["\uC77C", "\uC6D4", "\uD654", "\uC218", "\uBAA9", "\uAE08", "\uD1A0"];
+  let cells = wds.map((w, index) => `<div class="bcal-wd${index === 0 ? " sun" : index === 6 ? " sat" : ""}">${w}</div>`).join("");
+  for (let b = 0; b < startWd; b += 1) cells += '<div class="bcal-day empty" aria-hidden="true"></div>';
+  for (let d = 1; d <= lastDay; d += 1) {
+    const key = `${ym}-${String(d).padStart(2, "0")}`;
+    const sum = daily[key] || { income: 0, expense: 0 };
+    const showIn = filter !== "expense" && sum.income > 0;
+    const showOut = filter !== "income" && sum.expense > 0;
+    const selected = budgetListState.day === key;
+    const cls = `bcal-day${key === todayString ? " is-today" : ""}${selected ? " on" : ""}`;
+    cells += `<button type="button" class="${cls}" data-budget-day="${key}" aria-pressed="${selected ? "true" : "false"}"
+        aria-label="${month}\uC6D4 ${d}\uC77C${sum.income ? ` \uC218\uC785 ${budgetWon(sum.income)}` : ""}${sum.expense ? ` \uC9C0\uCD9C ${budgetWon(sum.expense)}` : ""}">
+        <span class="bcal-num">${d}</span>
+        ${showIn ? `<span class="bcal-amt in">+${budgetCompactWon(sum.income)}</span>` : ""}
+        ${showOut ? `<span class="bcal-amt out">-${budgetCompactWon(sum.expense)}</span>` : ""}
+      </button>`;
+  }
+  const tail = (startWd + lastDay) % 7;
+  if (tail) for (let e = 0; e < 7 - tail; e += 1) cells += '<div class="bcal-day empty" aria-hidden="true"></div>';
+  const filterChip = (value, label, tone = "") => `<button type="button" class="budget-chip${filter === value ? ` on${tone ? ` ${tone}` : ""}` : ""}" data-budget-filter="${value}" aria-pressed="${filter === value ? "true" : "false"}">${label}</button>`;
+  const monthRows = yearRows.filter((item) => String(item.transaction_date || "").slice(0, 7) === ym);
+  return `
+    <section class="card budget-cal" id="budgetCalendar">
+      <div class="bcal-head">
+        <button type="button" class="bcal-nav" data-budget-shift="-1" aria-label="\uC774\uC804 \uB2EC"${month <= 1 ? " disabled" : ""}>\u2039</button>
+        <div class="bcal-title"><b>\u{1F4C5} ${year}\uB144 ${month}\uC6D4</b>
+          <span>\uC218\uC785<i class="bcal-legend-dot in"></i>\xB7 \uC9C0\uCD9C<i class="bcal-legend-dot out"></i></span></div>
+        <button type="button" class="bcal-nav" data-budget-shift="1" aria-label="\uB2E4\uC74C \uB2EC"${month >= 12 ? " disabled" : ""}>\u203A</button>
+      </div>
+      <div class="bcal-filters">${filterChip("all", "\uC804\uCCB4")}${filterChip("income", "\uC218\uC785", "in")}${filterChip("expense", "\uC9C0\uCD9C", "out")}</div>
+      <div class="bcal-grid">${cells}</div>
+      ${budgetListState.day && String(budgetListState.day).slice(0, 7) === ym ? budgetDayPanel(budgetListState.day, year, month, monthRows, filter) : ""}
+    </section>`;
+}
+function budgetSectionCard(key, { title, countHtml, items, rowMarkup, emptyHtml, headExtra = "", sectionId = "" }) {
+  const open = !!budgetListState.open[key];
+  const bodyId = `budgetSecBody-${key}`;
+  const rows2 = items.length ? items.map((item) => rowMarkup(item)).join("") : emptyHtml;
+  return `
+    <section class="card budget-sec"${sectionId ? ` id="${sectionId}"` : ""}>
+      <div class="budget-card-head budget-sec-head">
+        <button type="button" class="budget-sec-toggle" data-budget-sec-toggle="${key}" aria-controls="${bodyId}" aria-expanded="${open ? "true" : "false"}">
+          <h2>${title}</h2>
+          <span class="budget-income-count">${countHtml}</span>
+          <span class="budget-sec-arrow" aria-hidden="true">${open ? "\u25BE" : "\u25B8"}</span>
+        </button>
+        ${headExtra}
+      </div>
+      <div class="budget-sec-body" id="${bodyId}"${open ? "" : " hidden"}>${rows2}</div>
+    </section>`;
 }
 function budgetCollapsibleList(key, items, rowMarkup) {
   if (!items.length) return "";
@@ -2864,19 +2972,20 @@ function budgetBillingLine(item, billing) {
             aria-label="\uCE74\uB4DC\uC0AC\uC5D0\uC11C \uD655\uC778\uD55C \uC2E4\uCCAD\uAD6C \uAE08\uC561\uC73C\uB85C \uC815\uC0B0">\u2611\uFE0F \uC2E4\uCCAD\uAD6C \uC815\uC0B0</button>
         </div>`;
 }
-function budgetItemRow(item) {
+function budgetItemRow(item, opts) {
   const isIncome = item.type === "income";
+  const isDay = !!(opts && opts.day);
   const billing = isIncome ? null : parseBillingDiscount(item.amount, item.memo);
   const memoText = billing ? billingMemoText(item.memo, billing) : item.memo || "";
   return `
     <div class="budget-item">
       <div class="budget-item-main">
-        <strong>${esc(item.title)}</strong>
+        <strong>${isDay ? `<span class="bcal-badge ${isIncome ? "in" : "out"}">${isIncome ? "\uC218\uC785" : "\uC9C0\uCD9C"}</span>` : ""}${esc(item.title)}</strong>
         <p>${esc(item.category)} \xB7 ${esc(item.transaction_date)}${isIncome ? item.is_received ? " \xB7 \uC785\uAE08\uB428" : " \xB7 \uC608\uC815" : ""}${memoText ? ` \xB7 ${esc(memoText)}` : ""}</p>
         ${budgetBillingLine(item, billing)}
       </div>
       <div class="budget-item-side">
-        <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
+        <strong class="${isDay ? isIncome ? "cal-in" : "cal-out" : isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
         <div class="budget-item-acts">
           <button type="button" class="budget-edit" data-edit-${isIncome ? "income" : "expense"}="${esc(item.id)}" aria-label="\uC218\uC815">\u270F\uFE0F</button>
           <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">\uC0AD\uC81C</button>
@@ -3012,6 +3121,8 @@ async function openBudget(monthParam) {
         </div>
       </section>
 
+      ${budgetCalendarCard(year, selectedMonth, rows2, todayString)}
+
       ${pendingIncomes.length ? `
         <section class="card">
           <h2>\u{1F4B5} \uB4E4\uC5B4\uC62C \uC218\uC785</h2>
@@ -3019,22 +3130,23 @@ async function openBudget(monthParam) {
         </section>
       ` : ""}
 
-      <section class="card">
-        <div class="budget-card-head">
-          <h2>\u{1F9FE} ${selectedMonth}\uC6D4 \uC9C0\uCD9C \uB0B4\uC5ED</h2>
-          <span class="budget-income-count">${monthExpenses.length}\uAC74 \xB7 ${budgetWon(monthExpense)}</span>
-        </div>
-        ${budgetCollapsibleList("expense", monthExpenses, budgetItemRow) || `<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4. \uC774 \uB2EC\uC758 \uD55C \uB2EC \uC608\uC0B0\uC740 ${budgetWon(monthlyBudget)}\uC774\uC57C.</p>`}
-      </section>
+      ${budgetSectionCard("expense", {
+    title: `\u{1F9FE} ${selectedMonth}\uC6D4 \uC9C0\uCD9C \uB0B4\uC5ED`,
+    countHtml: `${monthExpenses.length}\uAC74 \xB7 ${budgetWon(monthExpense)}`,
+    items: monthExpenses,
+    rowMarkup: budgetItemRow,
+    emptyHtml: `<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC9C0\uCD9C\uC774 \uC5C6\uC5B4. \uC774 \uB2EC\uC758 \uD55C \uB2EC \uC608\uC0B0\uC740 ${budgetWon(monthlyBudget)}\uC774\uC57C.</p>`
+  })}
 
-      <section class="card" id="incomeHistory">
-        <div class="budget-card-head">
-          <h2>\u{1F4B0} ${selectedMonth}\uC6D4 \uC218\uC785 \uB0B4\uC5ED</h2>
-          <button type="button" class="budget-income-add" data-income-add>\uFF0B \uC218\uC775 \uCD94\uAC00</button>
-        </div>
-        <p class="budget-income-count">${monthIncomes.length}\uAC74 \xB7 <strong class="budget-income">+${budgetWon(monthIncome)}</strong></p>
-        ${budgetCollapsibleList("income", monthIncomes, budgetItemRow) || '<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4. \uC704 <b>\uFF0B \uC218\uC775 \uCD94\uAC00</b>\uB85C \uCCAB \uC218\uC775\uC744 \uC801\uC5B4 \uBCF4\uC790.</p>'}
-      </section>
+      ${budgetSectionCard("income", {
+    title: `\u{1F4B0} ${selectedMonth}\uC6D4 \uC218\uC785 \uB0B4\uC5ED`,
+    countHtml: `${monthIncomes.length}\uAC74 \xB7 <strong class="budget-income">+${budgetWon(monthIncome)}</strong>`,
+    items: monthIncomes,
+    rowMarkup: budgetItemRow,
+    emptyHtml: `<p class="budget-empty">\uC544\uC9C1 \uB4F1\uB85D\uB41C \uC218\uC785\uC774 \uC5C6\uC5B4. \uC704 <b>\uFF0B \uC218\uC775 \uCD94\uAC00</b>\uB85C \uCCAB \uC218\uC775\uC744 \uC801\uC5B4 \uBCF4\uC790.</p>`,
+    headExtra: `<button type="button" class="budget-income-add" data-income-add>\uFF0B \uC218\uC775 \uCD94\uAC00</button>`,
+    sectionId: "incomeHistory"
+  })}
 
       ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
 
@@ -3137,6 +3249,45 @@ async function openBudget(monthParam) {
   document.querySelectorAll("[data-budget-month]").forEach((button) => {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
   });
+  document.querySelectorAll("[data-budget-shift]").forEach((button) => {
+    button.onclick = () => {
+      const next = selectedMonth + Number(button.dataset.budgetShift);
+      if (next < 1 || next > 12) return;
+      openBudget(next);
+    };
+  });
+  document.querySelectorAll("[data-budget-day]").forEach((button) => {
+    button.onclick = () => {
+      const key = button.dataset.budgetDay;
+      budgetListState.day = budgetListState.day === key ? null : key;
+      openBudget(selectedMonth);
+    };
+  });
+  document.querySelectorAll("[data-budget-day-close]").forEach((button) => {
+    button.onclick = () => {
+      budgetListState.day = null;
+      openBudget(selectedMonth);
+    };
+  });
+  document.querySelectorAll("[data-budget-filter]").forEach((button) => {
+    button.onclick = () => {
+      budgetListState.filter = button.dataset.budgetFilter;
+      openBudget(selectedMonth);
+    };
+  });
+  document.querySelectorAll("[data-budget-sec-toggle]").forEach((button) => {
+    button.onclick = () => {
+      const key = button.dataset.budgetSecToggle;
+      const body = window.document.querySelector(`#budgetSecBody-${key}`);
+      if (!body) return;
+      const open = button.getAttribute("aria-expanded") === "true";
+      body.hidden = open;
+      budgetListState.open[key] = !open;
+      button.setAttribute("aria-expanded", open ? "false" : "true");
+      const arrow = button.querySelector(".budget-sec-arrow");
+      if (arrow) arrow.textContent = open ? "\u25B8" : "\u25BE";
+    };
+  });
   document.querySelectorAll("[data-budget-more]").forEach((button) => {
     button.onclick = () => {
       const key = button.dataset.budgetMore;
@@ -3159,6 +3310,17 @@ async function openBudget(monthParam) {
   };
   if (incomeListButton && incomeHistory) {
     incomeListButton.onclick = () => {
+      const incomeBody = incomeHistory.querySelector("#budgetSecBody-income");
+      const incomeToggle = incomeHistory.querySelector("[data-budget-sec-toggle='income']");
+      if (incomeBody && incomeBody.hidden) {
+        incomeBody.hidden = false;
+        budgetListState.open.income = true;
+        if (incomeToggle) {
+          incomeToggle.setAttribute("aria-expanded", "true");
+          const arrow = incomeToggle.querySelector(".budget-sec-arrow");
+          if (arrow) arrow.textContent = "\u25BE";
+        }
+      }
       highlightCard(incomeHistory);
       if (typeof incomeHistory.scrollIntoView === "function") {
         incomeHistory.scrollIntoView({ block: "start", behavior: "smooth" });

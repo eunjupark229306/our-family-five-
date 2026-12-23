@@ -3126,12 +3126,135 @@ function budgetMonthBar(year, selectedMonth) {
 // 내역이 많아 화면이 길어지지 않게 최근 5개만 보여 주고, 나머지는 '전체 보기'로 펼친다.
 const BUDGET_LIST_LIMIT = 5;
 // 목록을 펼쳐 둔 상태. 같은 달을 다시 그릴 때(수정·삭제 뒤)는 펼친 상태를 유지하고, 달을 바꾸면 접는다.
-const budgetListState = { month: null, open: { pending: false, expense: false, income: false } };
+const budgetListState = { month: null, open: { pending: false, expense: false, income: false }, day: null, filter: "all" };
 
 function budgetResetListState(selectedMonth) {
   if (budgetListState.month === selectedMonth) return;
   budgetListState.month = selectedMonth;
   budgetListState.open = { pending: false, expense: false, income: false };
+  budgetListState.day = null;
+  budgetListState.filter = "all";
+}
+
+// 달력 칸에 들어가는 짧은 금액 표기: 1만 이상은 '18.8만', 그 아래는 '5,810'
+function budgetCompactWon(value) {
+  const n = Math.abs(Number(value) || 0);
+  if (n >= 100000000) {
+    const eok = n / 100000000;
+    return `${eok >= 10 ? Math.round(eok) : Math.round(eok * 10) / 10}억`;
+  }
+  if (n >= 10000) {
+    const man = n / 10000;
+    const shown = man >= 100 ? Math.round(man) : Math.round(man * 10) / 10;
+    return `${shown}만`;
+  }
+  return Math.round(n).toLocaleString("ko-KR");
+}
+
+// 달력 아래에 펼쳐지는 그 날의 수입·지출 내역
+function budgetDayPanel(dayKey, year, month, monthRows, filter) {
+  const dayNumber = Number(String(dayKey).slice(8, 10));
+  const weekday = ["일", "월", "화", "수", "목", "금", "토"][new Date(year, month - 1, dayNumber).getDay()];
+  const items = monthRows
+    .filter(item => String(item.transaction_date || "").slice(0, 10) === dayKey)
+    .filter(item => filter === "income" ? item.type === "income" : filter === "expense" ? item.type === "expense" : true)
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  let sumIn = 0;
+  let sumOut = 0;
+  items.forEach(item => {
+    if (item.type === "income") { if (item.is_received) sumIn += Number(item.amount || 0); }
+    else if (item.type === "expense") sumOut += Number(item.amount || 0);
+  });
+  const what = filter === "income" ? "수입" : filter === "expense" ? "지출" : "수입·지출";
+  const rowsHtml = items.length
+    ? items.map(item => budgetItemRow(item, { day: true })).join("")
+    : `<p class="budget-empty">이 날은 ${what} 내역이 없어.</p>`;
+  return `
+    <div class="budget-day-panel" data-budget-day-panel="${dayKey}">
+      <div class="budget-day-head">
+        <div class="budget-day-when">
+          <strong>${month}월 ${dayNumber}일 (${weekday})</strong>
+          <div class="budget-day-sum">
+            ${filter !== "expense" ? `<span class="cal-in">수입 +${budgetWon(sumIn)}</span>` : ""}
+            ${filter !== "income" ? `<span class="cal-out">지출 -${budgetWon(sumOut)}</span>` : ""}
+            <span class="budget-day-count">${items.length}건</span>
+          </div>
+        </div>
+        <button type="button" class="budget-day-close" data-budget-day-close>닫기</button>
+      </div>
+      <div class="budget-list">${rowsHtml}</div>
+    </div>`;
+}
+
+function budgetCalendarCard(year, month, yearRows, todayString) {
+  const ym = `${year}-${String(month).padStart(2, "0")}`;
+  const filter = budgetListState.filter === "income" || budgetListState.filter === "expense" ? budgetListState.filter : "all";
+  const startWd = new Date(year, month - 1, 1).getDay();
+  const lastDay = new Date(year, month, 0).getDate();
+  const daily = {};
+  yearRows.forEach(item => {
+    const key = String(item.transaction_date || "").slice(0, 10);
+    if (!key || key.slice(0, 7) !== ym) return;
+    if (!daily[key]) daily[key] = { income: 0, expense: 0 };
+    if (item.type === "expense") daily[key].expense += Number(item.amount || 0);
+    else if (item.type === "income" && item.is_received) daily[key].income += Number(item.amount || 0);
+  });
+
+  const wds = ["일", "월", "화", "수", "목", "금", "토"];
+  let cells = wds.map((w, index) => `<div class="bcal-wd${index === 0 ? " sun" : index === 6 ? " sat" : ""}">${w}</div>`).join("");
+  for (let b = 0; b < startWd; b += 1) cells += '<div class="bcal-day empty" aria-hidden="true"></div>';
+  for (let d = 1; d <= lastDay; d += 1) {
+    const key = `${ym}-${String(d).padStart(2, "0")}`;
+    const sum = daily[key] || { income: 0, expense: 0 };
+    const showIn = filter !== "expense" && sum.income > 0;
+    const showOut = filter !== "income" && sum.expense > 0;
+    const selected = budgetListState.day === key;
+    const cls = `bcal-day${key === todayString ? " is-today" : ""}${selected ? " on" : ""}`;
+    cells += `<button type="button" class="${cls}" data-budget-day="${key}" aria-pressed="${selected ? "true" : "false"}"
+        aria-label="${month}월 ${d}일${sum.income ? ` 수입 ${budgetWon(sum.income)}` : ""}${sum.expense ? ` 지출 ${budgetWon(sum.expense)}` : ""}">
+        <span class="bcal-num">${d}</span>
+        ${showIn ? `<span class="bcal-amt in">+${budgetCompactWon(sum.income)}</span>` : ""}
+        ${showOut ? `<span class="bcal-amt out">-${budgetCompactWon(sum.expense)}</span>` : ""}
+      </button>`;
+  }
+  const tail = (startWd + lastDay) % 7;
+  if (tail) for (let e = 0; e < 7 - tail; e += 1) cells += '<div class="bcal-day empty" aria-hidden="true"></div>';
+
+  const filterChip = (value, label, tone = "") =>
+    `<button type="button" class="budget-chip${filter === value ? ` on${tone ? ` ${tone}` : ""}` : ""}" data-budget-filter="${value}" aria-pressed="${filter === value ? "true" : "false"}">${label}</button>`;
+
+  const monthRows = yearRows.filter(item => String(item.transaction_date || "").slice(0, 7) === ym);
+  return `
+    <section class="card budget-cal" id="budgetCalendar">
+      <div class="bcal-head">
+        <button type="button" class="bcal-nav" data-budget-shift="-1" aria-label="이전 달"${month <= 1 ? " disabled" : ""}>‹</button>
+        <div class="bcal-title"><b>📅 ${year}년 ${month}월</b>
+          <span>수입<i class="bcal-legend-dot in"></i>· 지출<i class="bcal-legend-dot out"></i></span></div>
+        <button type="button" class="bcal-nav" data-budget-shift="1" aria-label="다음 달"${month >= 12 ? " disabled" : ""}>›</button>
+      </div>
+      <div class="bcal-filters">${filterChip("all", "전체")}${filterChip("income", "수입", "in")}${filterChip("expense", "지출", "out")}</div>
+      <div class="bcal-grid">${cells}</div>
+      ${budgetListState.day && String(budgetListState.day).slice(0, 7) === ym ? budgetDayPanel(budgetListState.day, year, month, monthRows, filter) : ""}
+    </section>`;
+}
+
+// 지출·수입 내역 카드: 처음엔 접혀 있고 헤더를 누르면 펼쳐진다.
+function budgetSectionCard(key, { title, countHtml, items, rowMarkup, emptyHtml, headExtra = "", sectionId = "" }) {
+  const open = !!budgetListState.open[key];
+  const bodyId = `budgetSecBody-${key}`;
+  const rows = items.length ? items.map(item => rowMarkup(item)).join("") : emptyHtml;
+  return `
+    <section class="card budget-sec"${sectionId ? ` id="${sectionId}"` : ""}>
+      <div class="budget-card-head budget-sec-head">
+        <button type="button" class="budget-sec-toggle" data-budget-sec-toggle="${key}" aria-controls="${bodyId}" aria-expanded="${open ? "true" : "false"}">
+          <h2>${title}</h2>
+          <span class="budget-income-count">${countHtml}</span>
+          <span class="budget-sec-arrow" aria-hidden="true">${open ? "▾" : "▸"}</span>
+        </button>
+        ${headExtra}
+      </div>
+      <div class="budget-sec-body" id="${bodyId}"${open ? "" : " hidden"}>${rows}</div>
+    </section>`;
 }
 
 function budgetCollapsibleList(key, items, rowMarkup) {
@@ -3186,19 +3309,20 @@ function budgetBillingLine(item, billing) {
         </div>`;
 }
 
-function budgetItemRow(item) {
+function budgetItemRow(item, opts) {
   const isIncome = item.type === "income";
+  const isDay = !!(opts && opts.day);
   const billing = isIncome ? null : parseBillingDiscount(item.amount, item.memo);
   const memoText = billing ? billingMemoText(item.memo, billing) : (item.memo || "");
   return `
     <div class="budget-item">
       <div class="budget-item-main">
-        <strong>${esc(item.title)}</strong>
+        <strong>${isDay ? `<span class="bcal-badge ${isIncome ? "in" : "out"}">${isIncome ? "수입" : "지출"}</span>` : ""}${esc(item.title)}</strong>
         <p>${esc(item.category)} · ${esc(item.transaction_date)}${isIncome ? (item.is_received ? " · 입금됨" : " · 예정") : ""}${memoText ? ` · ${esc(memoText)}` : ""}</p>
         ${budgetBillingLine(item, billing)}
       </div>
       <div class="budget-item-side">
-        <strong class="${isIncome ? "budget-income" : "budget-expense"}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
+        <strong class="${isDay ? (isIncome ? "cal-in" : "cal-out") : (isIncome ? "budget-income" : "budget-expense")}">${isIncome ? "+" : "-"}${budgetWon(item.amount)}</strong>
         <div class="budget-item-acts">
           <button type="button" class="budget-edit" data-edit-${isIncome ? "income" : "expense"}="${esc(item.id)}" aria-label="수정">✏️</button>
           <button type="button" class="budget-del" data-delete-${isIncome ? "income" : "expense"}="${esc(item.id)}">삭제</button>
@@ -3390,6 +3514,8 @@ async function openBudget(monthParam) {
         </div>
       </section>
 
+      ${budgetCalendarCard(year, selectedMonth, rows, todayString)}
+
       ${pendingIncomes.length ? `
         <section class="card">
           <h2>💵 들어올 수입</h2>
@@ -3397,24 +3523,23 @@ async function openBudget(monthParam) {
         </section>
       ` : ""}
 
-      <section class="card">
-        <div class="budget-card-head">
-          <h2>🧾 ${selectedMonth}월 지출 내역</h2>
-          <span class="budget-income-count">${monthExpenses.length}건 · ${budgetWon(monthExpense)}</span>
-        </div>
-        ${budgetCollapsibleList("expense", monthExpenses, budgetItemRow)
-          || `<p class="budget-empty">아직 등록된 지출이 없어. 이 달의 한 달 예산은 ${budgetWon(monthlyBudget)}이야.</p>`}
-      </section>
+      ${budgetSectionCard("expense", {
+        title: `🧾 ${selectedMonth}월 지출 내역`,
+        countHtml: `${monthExpenses.length}건 · ${budgetWon(monthExpense)}`,
+        items: monthExpenses,
+        rowMarkup: budgetItemRow,
+        emptyHtml: `<p class="budget-empty">아직 등록된 지출이 없어. 이 달의 한 달 예산은 ${budgetWon(monthlyBudget)}이야.</p>`
+      })}
 
-      <section class="card" id="incomeHistory">
-        <div class="budget-card-head">
-          <h2>💰 ${selectedMonth}월 수입 내역</h2>
-          <button type="button" class="budget-income-add" data-income-add>＋ 수익 추가</button>
-        </div>
-        <p class="budget-income-count">${monthIncomes.length}건 · <strong class="budget-income">+${budgetWon(monthIncome)}</strong></p>
-        ${budgetCollapsibleList("income", monthIncomes, budgetItemRow)
-          || '<p class="budget-empty">아직 등록된 수입이 없어. 위 <b>＋ 수익 추가</b>로 첫 수익을 적어 보자.</p>'}
-      </section>
+      ${budgetSectionCard("income", {
+        title: `💰 ${selectedMonth}월 수입 내역`,
+        countHtml: `${monthIncomes.length}건 · <strong class="budget-income">+${budgetWon(monthIncome)}</strong>`,
+        items: monthIncomes,
+        rowMarkup: budgetItemRow,
+        emptyHtml: `<p class="budget-empty">아직 등록된 수입이 없어. 위 <b>＋ 수익 추가</b>로 첫 수익을 적어 보자.</p>`,
+        headExtra: `<button type="button" class="budget-income-add" data-income-add>＋ 수익 추가</button>`,
+        sectionId: "incomeHistory"
+      })}
 
       ${budgetCategoryCard(selectedMonth, monthExpense, monthlyBudget, monthExpenses)}
 
@@ -3520,6 +3645,49 @@ async function openBudget(monthParam) {
     button.onclick = () => openBudget(Number(button.dataset.budgetMonth));
   });
 
+  // 달력 — 이전/다음 달, 날짜 탭 상세, 수입/지출 필터
+  document.querySelectorAll("[data-budget-shift]").forEach(button => {
+    button.onclick = () => {
+      const next = selectedMonth + Number(button.dataset.budgetShift);
+      if (next < 1 || next > 12) return;
+      openBudget(next);
+    };
+  });
+  document.querySelectorAll("[data-budget-day]").forEach(button => {
+    button.onclick = () => {
+      const key = button.dataset.budgetDay;
+      budgetListState.day = budgetListState.day === key ? null : key;
+      openBudget(selectedMonth);
+    };
+  });
+  document.querySelectorAll("[data-budget-day-close]").forEach(button => {
+    button.onclick = () => {
+      budgetListState.day = null;
+      openBudget(selectedMonth);
+    };
+  });
+  document.querySelectorAll("[data-budget-filter]").forEach(button => {
+    button.onclick = () => {
+      budgetListState.filter = button.dataset.budgetFilter;
+      openBudget(selectedMonth);
+    };
+  });
+
+  // 지출·수입 내역 카드 접기/펼치기 — 화면을 다시 그리지 않고 본문만 여닫는다.
+  document.querySelectorAll("[data-budget-sec-toggle]").forEach(button => {
+    button.onclick = () => {
+      const key = button.dataset.budgetSecToggle;
+      const body = window.document.querySelector(`#budgetSecBody-${key}`);
+      if (!body) return;
+      const open = button.getAttribute("aria-expanded") === "true";
+      body.hidden = open;
+      budgetListState.open[key] = !open;
+      button.setAttribute("aria-expanded", open ? "false" : "true");
+      const arrow = button.querySelector(".budget-sec-arrow");
+      if (arrow) arrow.textContent = open ? "▸" : "▾";
+    };
+  });
+
   // '전체 보기 / 접기' — 화면을 다시 그리지 않고 목록만 펼치거나 접는다.
   document.querySelectorAll("[data-budget-more]").forEach(button => {
     button.onclick = () => {
@@ -3548,6 +3716,18 @@ async function openBudget(monthParam) {
 
   if (incomeListButton && incomeHistory) {
     incomeListButton.onclick = () => {
+      // 접혀 있으면 수입 내역을 펼친 뒤 그 카드로 이동한다.
+      const incomeBody = incomeHistory.querySelector("#budgetSecBody-income");
+      const incomeToggle = incomeHistory.querySelector("[data-budget-sec-toggle='income']");
+      if (incomeBody && incomeBody.hidden) {
+        incomeBody.hidden = false;
+        budgetListState.open.income = true;
+        if (incomeToggle) {
+          incomeToggle.setAttribute("aria-expanded", "true");
+          const arrow = incomeToggle.querySelector(".budget-sec-arrow");
+          if (arrow) arrow.textContent = "▾";
+        }
+      }
       highlightCard(incomeHistory);
       if (typeof incomeHistory.scrollIntoView === "function") {
         incomeHistory.scrollIntoView({ block: "start", behavior: "smooth" });

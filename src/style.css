@@ -2455,6 +2455,326 @@ form {
   background: var(--card-2);
 }
 
+/* ── 가계부 달력 — 수입 파랑 · 지출 빨강 ─────────────────────────── */
+.budget-cal {
+  --cal-in: #1d4ed8;
+  --cal-out: #dc2626;
+}
+
+.bcal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.bcal-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+}
+
+.bcal-title b {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  color: var(--brown-d);
+}
+
+.bcal-title span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.bcal-legend-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin: 0 3px 0 4px;
+  vertical-align: 0;
+}
+
+.bcal-legend-dot.in { background: var(--cal-in); }
+.bcal-legend-dot.out { background: var(--cal-out); }
+
+.bcal-nav {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--brown-d);
+}
+
+.bcal-nav:disabled {
+  opacity: 0.35;
+}
+
+.bcal-filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.budget-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.budget-chip.on {
+  background: var(--brown);
+  border-color: var(--brown);
+  color: #fff;
+}
+
+.budget-chip.on.in {
+  background: var(--cal-in);
+  border-color: var(--cal-in);
+}
+
+.budget-chip.on.out {
+  background: var(--cal-out);
+  border-color: var(--cal-out);
+}
+
+.bcal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.bcal-wd {
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-3);
+  padding-bottom: 2px;
+}
+
+.bcal-wd.sun { color: #c0543f; }
+.bcal-wd.sat { color: #1d4ed8; }
+
+.bcal-day {
+  min-width: 0;
+  min-height: 52px;
+  padding: 3px 1px 4px;
+  border-radius: 11px;
+  border: 1px solid var(--line-soft);
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  overflow: hidden;
+  color: var(--ink-2);
+}
+
+.bcal-day.empty {
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.bcal-num {
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink-2);
+}
+
+.bcal-day.is-today {
+  border-color: var(--brown);
+  box-shadow: 0 0 0 1px var(--brown);
+}
+
+.bcal-day.is-today .bcal-num {
+  background: var(--brown);
+  color: #fff;
+}
+
+.bcal-day.on {
+  background: #eef4ff;
+  border-color: var(--cal-in);
+  box-shadow: 0 0 0 1px var(--cal-in);
+}
+
+.bcal-day.on.is-today .bcal-num {
+  background: var(--cal-in);
+}
+
+.bcal-amt {
+  display: block;
+  max-width: 100%;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.25px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.bcal-amt.in { color: var(--cal-in); }
+.bcal-amt.out { color: var(--cal-out); }
+
+.budget-day-panel {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.budget-day-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.budget-day-when {
+  flex: 1;
+  min-width: 0;
+}
+
+.budget-day-when > strong {
+  display: block;
+  font-size: 13.5px;
+  letter-spacing: -0.2px;
+}
+
+.budget-day-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-in { color: var(--cal-in) !important; }
+.cal-out { color: var(--cal-out) !important; }
+
+.budget-day-count {
+  color: var(--ink-3);
+  font-weight: 700;
+}
+
+.budget-day-close {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.bcal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.5;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+
+.bcal-badge.in {
+  background: #e4ecfd;
+  color: var(--cal-in);
+}
+
+.bcal-badge.out {
+  background: #fde7e5;
+  color: var(--cal-out);
+}
+
+/* 접히는 내역 카드 */
+.budget-sec-head {
+  margin-bottom: 0;
+}
+
+.budget-sec-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-align: left;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.budget-sec-toggle h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.budget-sec-toggle .budget-income-count {
+  margin: 0 0 0 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-sec-arrow {
+  flex: 0 0 auto;
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--brown-d);
+}
+
+.budget-sec-body {
+  margin-top: 4px;
+}
+
+.budget-sec-body[hidden] {
+  display: none;
+}
+
+.budget-sec .budget-item-main p,
+.budget-day-panel .budget-item-main p {
+  overflow-wrap: anywhere;
+}
+
 /* 카드 청구할인 — 예상 실청구 안내와 원클릭 정산 버튼 */
 .budget-billing {
   display: flex;
@@ -3517,6 +3837,19 @@ form {
 @media (max-width: 420px) {
   :root {
     --pad: 12px;
+  }
+
+  .budget-sec-toggle h2 {
+    font-size: 15px;
+  }
+
+  .budget-sec-toggle .budget-income-count {
+    font-size: 11.5px;
+  }
+
+  .budget-sec-head .budget-income-add {
+    padding: 5px 8px;
+    font-size: 11px;
   }
 
   .coupon-conds {
