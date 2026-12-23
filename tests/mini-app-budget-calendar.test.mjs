@@ -1,5 +1,5 @@
 // 정가네 피클 미니앱 '돈관리 > 가계부' 달력 개편 검증
-// - 월간 달력(수입 파랑·지출 빨강) · 날짜 탭 상세 · 필터 · 월 이동
+// - 월간 달력(수입 빨강·지출 파랑) · 날짜 탭 상세 · 필터 · 월 이동
 // - 지출·수입 내역 카드 기본 접힘과 헤더 토글
 import { existsSync, readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
@@ -117,6 +117,11 @@ if (useToday) {
   assert(todayCell.querySelector(".bcal-amt.out")?.textContent === "-18.8만", "오늘 지출 '-18.8만'");
 }
 
+// 색 규칙: 수입 = 빨강 · 지출 = 파랑 (2026-12-23 색 맞바꿈)
+assert(/--cal-in:\s*#dc2626/.test(html) && /--cal-out:\s*#1d4ed8/.test(html), "수입 빨강(#dc2626)·지출 파랑(#1d4ed8) 변수가 맞바뀌어 있다");
+assert(/\.bcal-badge\.in\{background:#fff5f5;color:var\(--cal-in\)\}/.test(html) && /\.bcal-badge\.out\{background:#e4ecfd;color:var\(--cal-out\)\}/.test(html), "수입 배지는 빨강 계열, 지출 배지는 파랑 계열이다");
+assert(/\.bcal-day\.on\{background:#fff5f5;border-color:var\(--cal-in\)/.test(html), "선택한 날짜 칸도 빨강 계열 색조로 강조된다");
+
 // 내역 카드 기본 접힘
 const expBody = document.querySelector("#budgetSecBody-expense");
 const incBody = document.querySelector("#budgetSecBody-income");
@@ -138,7 +143,7 @@ assert(panel.textContent.includes(`${MONTH}월 1일`), "패널 머리에 날짜"
 assert(panel.querySelector(".bcal-panel-sum").textContent.includes("수입 +20,000원"), "그날 수입 합계");
 assert(panel.querySelector(".bcal-panel-sum").textContent.includes("지출 -20,000원"), "그날 지출 합계");
 assert(panel.querySelectorAll(".item").length === 3, "그날 내역 3건");
-assert(panel.querySelectorAll(".bcal-badge.in").length === 1 && panel.querySelectorAll(".bcal-badge.out").length === 2, "수입 파랑·지출 빨강 배지");
+assert(panel.querySelectorAll(".bcal-badge.in").length === 1 && panel.querySelectorAll(".bcal-badge.out").length === 2, "수입 빨강·지출 파랑 배지");
 assert(panel.querySelectorAll("[data-act='budget-edit']").length === 3 && panel.querySelectorAll("[data-act='budget-del']").length === 3, "수정·삭제 버튼이 그대로 붙어 있다");
 assert(document.querySelector(`.bcal-day[data-date="${dayKey(1)}"]`).classList.contains("on"), "선택한 날짜 칸 on 강조");
 

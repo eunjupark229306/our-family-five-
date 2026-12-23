@@ -2455,10 +2455,10 @@ form {
   background: var(--card-2);
 }
 
-/* ── 가계부 달력 — 수입 파랑 · 지출 빨강 ─────────────────────────── */
+/* ── 가계부 달력 — 수입 빨강 · 지출 파랑 ─────────────────────────── */
 .budget-cal {
-  --cal-in: #1d4ed8;
-  --cal-out: #dc2626;
+  --cal-in: #dc2626;
+  --cal-out: #1d4ed8;
 }
 
 .bcal-head {
@@ -2616,7 +2616,7 @@ form {
 }
 
 .bcal-day.on {
-  background: #eef4ff;
+  background: #fff5f5;
   border-color: var(--cal-in);
   box-shadow: 0 0 0 1px var(--cal-in);
 }
@@ -2707,12 +2707,12 @@ form {
 }
 
 .bcal-badge.in {
-  background: #e4ecfd;
+  background: #fff5f5;
   color: var(--cal-in);
 }
 
 .bcal-badge.out {
-  background: #fde7e5;
+  background: #e4ecfd;
   color: var(--cal-out);
 }
 

@@ -1,4 +1,4 @@
-// 정가네 가계부 — 월간 달력(수입 파랑·지출 빨강)·날짜 탭 상세·필터·월 이동 jsdom 검증.
+// 정가네 가계부 — 월간 달력(수입 빨강·지출 파랑)·날짜 탭 상세·필터·월 이동 jsdom 검증.
 import { JSDOM } from "jsdom";
 import { budget } from "./supabase-stub.js";
 
@@ -81,7 +81,7 @@ const after = (a, b) => !!(a.compareDocumentPosition(b) & window.Node.DOCUMENT_P
 assert(after(yearCard, calendar), "달력은 올해 총 지출/총 수입 카드 아래에 있다");
 assert(after(calendar, expenseSec), "달력은 지출 내역 카드 위에 있다");
 
-// ── 날짜 칸: 7열 · 일~토 · 날짜별 수입(파랑)/지출(빨강) 금액
+// ── 날짜 칸: 7열 · 일~토 · 날짜별 수입(빨강)/지출(파랑) 금액
 const wds = [...calendar.querySelectorAll(".bcal-wd")].map(el => el.textContent);
 assert(wds.join(",") === "일,월,화,수,목,금,토", "요일 머리가 일~토 7열이다");
 assert(calendar.querySelectorAll(".bcal-day:not(.empty)").length === 31, "12월 날짜 칸이 31개다");
@@ -100,8 +100,10 @@ const cell25 = calendar.querySelector(`[data-budget-day="${date(12, 25)}"]`);
 assert(!cell25.querySelector(".bcal-amt.in"), "입금 전 예정 수입은 달력 수입에 넣지 않는다");
 
 const css = await (await import("node:fs/promises")).readFile(new URL("../src/style.css", import.meta.url), "utf8");
-assert(/--cal-in:\s*#1d4ed8/.test(css) && /--cal-out:\s*#dc2626/.test(css), "수입 파랑(#1d4ed8)·지출 빨강(#dc2626) 색이 CSS에 있다");
-assert(/\.bcal-amt\.in\s*\{\s*color:\s*var\(--cal-in\)/.test(css) && /\.bcal-amt\.out\s*\{\s*color:\s*var\(--cal-out\)/.test(css), "달력 금액에 파랑/빨강 색이 적용된다");
+assert(/--cal-in:\s*#dc2626/.test(css) && /--cal-out:\s*#1d4ed8/.test(css), "수입 빨강(#dc2626)·지출 파랑(#1d4ed8) 색이 CSS에 있다");
+assert(/\.bcal-amt\.in\s*\{\s*color:\s*var\(--cal-in\)/.test(css) && /\.bcal-amt\.out\s*\{\s*color:\s*var\(--cal-out\)/.test(css), "달력 금액에 빨강(수입)/파랑(지출) 색이 적용된다");
+assert(/\.bcal-badge\.in\s*\{\s*background:\s*#fff5f5;\s*color:\s*var\(--cal-in\)/.test(css) && /\.bcal-badge\.out\s*\{\s*background:\s*#e4ecfd;\s*color:\s*var\(--cal-out\)/.test(css), "수입 배지는 빨강 계열, 지출 배지는 파랑 계열 색조다");
+assert(/\.bcal-day\.on\s*\{\s*background:\s*#fff5f5;\s*border-color:\s*var\(--cal-in\)/.test(css), "선택한 날짜 칸도 빨강 계열 색조로 강조된다");
 
 if (TODAY_KEY.slice(0, 7) === date(12, 1).slice(0, 7)) {
   const todayCell = calendar.querySelector(`[data-budget-day="${TODAY_KEY}"]`);
@@ -118,8 +120,8 @@ assert(panel.textContent.includes("12월 1일 (화)"), "패널 머리에 날짜�
 assert(panel.querySelector(".budget-day-sum").textContent.replace(/\s+/g, " ").includes("수입 +20,000원"), "그날 수입 합계가 보인다");
 assert(panel.querySelector(".budget-day-sum").textContent.replace(/\s+/g, " ").includes("지출 -20,000원"), "그날 지출 합계가 보인다");
 assert(panel.querySelectorAll(".budget-item").length === 3, "그날의 개별 내역 3건이 보인다");
-assert(panel.querySelectorAll(".bcal-badge.in").length === 1, "수입 내역에 파랑 '수입' 배지가 붙는다");
-assert(panel.querySelectorAll(".bcal-badge.out").length === 2, "지출 내역에 빨강 '지출' 배지가 붙는다");
+assert(panel.querySelectorAll(".bcal-badge.in").length === 1, "수입 내역에 빨강 '수입' 배지가 붙는다");
+assert(panel.querySelectorAll(".bcal-badge.out").length === 2, "지출 내역에 파랑 '지출' 배지가 붙는다");
 assert(panel.querySelectorAll("[data-edit-expense]").length === 2 && panel.querySelectorAll("[data-delete-expense]").length === 2, "지출 수정·삭제 버튼이 그대로 동작하도록 붙어 있다");
 assert(panel.querySelectorAll("[data-edit-income]").length === 1, "수입 수정 버튼도 붙어 있다");
 assert(doc.querySelector(`[data-budget-day="${date(12, 1)}"]`).classList.contains("on"), "선택한 날짜 칸이 on 스타일로 강조된다");
